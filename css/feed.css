@@ -1,0 +1,830 @@
+/* MATH 138 Feed — Scoped CSS under .feed-root (ZERO collision with Fight Arena).
+   Phone-first portrait (390x844), scales cleanly on Mac desktop.
+   No external fonts, no network requests. All gameplay animations <= 800ms. */
+
+.feed-root,
+.feed-root * {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.feed-root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: calc(100dvh - var(--tabbar-h, 58px) - env(safe-area-inset-bottom, 0px));
+  max-width: 480px;
+  margin: 0 auto;
+  overflow: hidden;
+  background: #070b14;
+  color: #f8fafc;
+  touch-action: pan-y;
+  overscroll-behavior: none;
+  font: 15px/1.38 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  text-align: left;
+  border-radius: 0;
+}
+
+@media (min-width: 680px) {
+  .feed-root {
+    border-left: 1px solid rgba(255, 255, 255, 0.12);
+    border-right: 1px solid rgba(255, 255, 255, 0.12);
+  }
+}
+
+.feed-root .feed-stage {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 500px;
+  overflow: hidden;
+}
+
+/* ---------- Vertical Swipe Card ---------- */
+.feed-root .feed-card {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: #070b14;
+  transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
+}
+
+.feed-root .feed-card.from-below { transform: translateY(100%); }
+.feed-root .feed-card.from-above { transform: translateY(-100%); }
+.feed-root .feed-card.to-above { transform: translateY(-100%); }
+.feed-root .feed-card.to-below { transform: translateY(100%); }
+.feed-root .feed-card.dragging { transition: none; }
+
+/* ---------- Top HUD ---------- */
+.feed-root .feed-hud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: max(8px, env(safe-area-inset-top)) 10px 6px;
+  z-index: 8;
+  pointer-events: none;
+}
+
+.feed-root .feed-hud > * {
+  pointer-events: auto;
+}
+
+.feed-root .feed-score {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  background: rgba(8, 12, 24, 0.68);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-weight: 800;
+}
+
+.feed-root .feed-score b {
+  font-size: 19px;
+  color: #ffe14d;
+}
+
+.feed-root .feed-score span {
+  font-size: 11px;
+  color: #e2e8f0;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.feed-root .feed-hud-spacer {
+  flex: 1;
+}
+
+.feed-root .feed-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(8, 12, 24, 0.68);
+  color: #f8fafc;
+  cursor: pointer;
+}
+
+.feed-root .feed-pill.easy-on {
+  background: #166534;
+  border-color: #4ade80;
+  color: #f0fdf4;
+}
+
+.feed-root .feed-pill.lite-on {
+  background: #713f12;
+  border-color: #facc15;
+  color: #fefce8;
+}
+
+.feed-root .feed-pill.motion-ask {
+  background: #1d4ed8;
+  border-color: #93c5fd;
+  color: #eff6ff;
+}
+
+/* ---------- Floating Right Rail ---------- */
+.feed-root .feed-rail {
+  position: absolute;
+  right: 8px;
+  top: 76px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  z-index: 9;
+}
+
+.feed-root .feed-rail button {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(8, 12, 24, 0.68);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.feed-root .feed-rail button:active {
+  transform: scale(0.92);
+}
+
+/* ---------- Animated SVG Scene ---------- */
+.feed-root .feed-scene {
+  position: relative;
+  flex: 0 0 34%;
+  min-height: 196px;
+  max-height: 270px;
+  overflow: hidden;
+  touch-action: none;
+  background: #0f172a;
+}
+
+.feed-root .scene-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.feed-root .nametag {
+  font: 700 10px/1 system-ui, sans-serif;
+  fill: #fff;
+  paint-order: stroke;
+  stroke: #000;
+  stroke-width: 3px;
+}
+
+.feed-root .mlabel {
+  font: 800 13px/1 system-ui, sans-serif;
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.72);
+  stroke-width: 3px;
+}
+
+.feed-root .mlabel.big {
+  font-size: 17px;
+}
+
+.feed-root .actor-body,
+.feed-root .prop-body {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+.feed-root .prop-body {
+  transform-origin: 50% 50%;
+}
+
+.feed-root .mk {
+  transition: transform 0.62s cubic-bezier(0.22, 1.15, 0.36, 1), opacity 0.4s ease;
+}
+
+.feed-root [data-on] { opacity: 0; transition: opacity 0.35s ease; }
+.feed-root [data-on].on { opacity: 1; }
+.feed-root [data-off].off { opacity: 0; transition: opacity 0.3s ease; }
+
+.feed-root .feed-caption {
+  position: absolute;
+  left: 10px;
+  right: 54px;
+  font-weight: 900;
+  letter-spacing: 0.15px;
+  text-shadow: 0 2px 0 #000, 0 0 8px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.feed-root .feed-caption.hook {
+  top: 44px;
+  font-size: 19px;
+  line-height: 1.16;
+  color: #ffffff;
+  animation: feed-hookin 0.75s ease-out both;
+}
+
+.feed-root .feed-card.intro-done .feed-caption.hook {
+  font-size: 12.5px;
+  top: 42px;
+  opacity: 0.9;
+  animation: none;
+}
+
+.feed-root .feed-caption.payoff {
+  bottom: 10px;
+  font-size: 14.5px;
+  color: #ffe14d;
+  opacity: 0;
+  background: rgba(0, 0, 0, 0.56);
+  border-radius: 10px;
+  padding: 5px 10px;
+  right: auto;
+  max-width: 82%;
+}
+
+.feed-root .feed-caption.payoff.show {
+  animation: feed-pop 0.65s ease-out both;
+}
+
+.feed-root .feed-caption.payoff.miss {
+  color: #fecaca;
+}
+
+@keyframes feed-hookin {
+  0% { transform: scale(1.16); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes feed-pop {
+  0% { transform: translateY(8px) scale(0.92); opacity: 0; }
+  30% { transform: translateY(0) scale(1.04); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* Payoff animations (strictly <= 780ms, never block input) */
+.feed-root .a-dodge { animation: feed-dodge 0.62s ease-out; }
+.feed-root .a-jump { animation: feed-jump 0.68s ease-out; }
+.feed-root .a-zap { animation: feed-zap 0.58s steps(6); }
+.feed-root .a-shake { animation: feed-shake 0.44s ease-out; }
+.feed-root .a-glow { animation: feed-glow 0.52s ease-out; }
+.feed-root .a-rise { animation: feed-rise 0.66s ease-out; }
+.feed-root .a-build { animation: feed-build 0.58s ease-out; }
+.feed-root .a-fill { animation: feed-fill 0.7s ease-out; }
+.feed-root .a-spin { animation: feed-spin 0.6s ease-out; }
+.feed-root .a-push { animation: feed-push 0.54s ease-out; }
+
+@keyframes feed-dodge { 40% { transform: translateX(-24px) rotate(-8deg); } 100% { transform: none; } }
+@keyframes feed-jump { 40% { transform: translateY(-40px); } 75% { transform: translateY(-8px); } 100% { transform: none; } }
+@keyframes feed-zap { 0%, 100% { filter: none; } 25%, 65% { filter: brightness(2.6) drop-shadow(0 0 6px #fff); } 45% { transform: translateX(5px); } }
+@keyframes feed-shake { 20% { transform: translateX(-6px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-4px); } 100% { transform: none; } }
+@keyframes feed-glow { 50% { filter: drop-shadow(0 0 10px #fff) brightness(1.55); } }
+@keyframes feed-rise { 50% { transform: translateY(-16px) scale(1.07); } }
+@keyframes feed-build { 0% { transform: scale(0.76); opacity: 0.45; } 70% { transform: scale(1.06); } 100% { transform: none; } }
+@keyframes feed-fill { 0% { transform: scaleY(0.65); } 100% { transform: none; } }
+@keyframes feed-spin { 100% { transform: rotate(360deg); } }
+@keyframes feed-push { 40% { transform: translateX(26px) rotate(8deg); } 100% { transform: none; } }
+
+.feed-root .rain { animation: feed-rain 1.2s linear infinite; }
+@keyframes feed-rain { to { transform: translateY(36px); } }
+.feed-root .bubble { animation: feed-bubble 4s linear infinite; }
+@keyframes feed-bubble { to { transform: translateY(-110px); opacity: 0; } }
+
+/* Low-battery Lite mode & reduced motion static fallback */
+.feed-root.lite .rain,
+.feed-root.lite .bubble,
+.feed-root.lite .mk {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feed-root .rain,
+  .feed-root .bubble,
+  .feed-root .mk,
+  .feed-root .feed-card,
+  .feed-root .feed-caption {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---------- Teacher-Written Math Board ---------- */
+.feed-root .feed-board {
+  position: relative;
+  flex: 1 1 auto;
+  margin-top: -12px;
+  border-radius: 16px 16px 0 0;
+  padding: 12px 14px 16px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  z-index: 3;
+  --ink: #16202a;
+  --sub: #4b5866;
+  --line: rgba(0, 0, 0, 0.12);
+  color: var(--ink);
+  background: #fbfbf6;
+}
+
+.feed-root .feed-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.feed-root .feed-avatar {
+  flex: 0 0 auto;
+  border-radius: 50%;
+}
+
+.feed-root .feed-tag {
+  font-size: 11.5px;
+  color: var(--sub);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+.feed-root .feed-tag b {
+  color: var(--ink);
+}
+
+.feed-root .feed-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: rgba(128, 128, 128, 0.16);
+  color: var(--ink);
+}
+
+.feed-root .feed-stem {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+  margin: 4px 0 8px;
+}
+
+.feed-root .feed-work {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0 0 0 10px;
+  border-left: 3px solid var(--line);
+}
+
+.feed-root .feed-work li {
+  padding: 2px 0;
+  font-size: 14px;
+  color: var(--sub);
+}
+
+.feed-root .feed-work .ok { color: #16a34a; font-weight: 900; margin-right: 4px; }
+.feed-root .feed-work .rv { color: #d97706; font-weight: 900; margin-right: 4px; }
+
+.feed-root .feed-step-k {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--sub);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.feed-root .feed-step-prompt {
+  font-size: 16.5px;
+  font-weight: 700;
+  margin: 3px 0 8px;
+}
+
+/* MC Choices */
+.feed-root .feed-choices {
+  display: grid;
+  gap: 7px;
+}
+
+.feed-root .feed-choice {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  text-align: left;
+  font-size: 15.5px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 2px solid var(--line);
+  background: rgba(255, 255, 255, 0.78);
+  color: var(--ink);
+  min-height: 46px;
+  cursor: pointer;
+}
+
+.feed-root .feed-choice:active { transform: scale(0.985); }
+.feed-root .feed-choice.bad { border-color: #ef4444; background: rgba(239, 68, 68, 0.14); }
+.feed-root .feed-choice .keycap {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(128, 128, 128, 0.18);
+}
+
+/* Numeric Field + Compact 4x4 Keypad */
+.feed-root .feed-numfield {
+  font-size: 22px;
+  font-weight: 800;
+  min-height: 46px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  padding: 6px 12px;
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.feed-root .feed-numfield .cur {
+  display: inline-block;
+  width: 2px;
+  height: 22px;
+  background: var(--ink);
+  margin-left: 2px;
+  animation: feed-blink 1s steps(1) infinite;
+}
+
+@keyframes feed-blink { 50% { opacity: 0; } }
+
+.feed-root .feed-numfield .ph {
+  color: var(--sub);
+  opacity: 0.7;
+  font-weight: 500;
+  font-size: 14px;
+}
+
+.feed-root .feed-keypad {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin: 6px 0 8px;
+}
+
+.feed-root .feed-keypad button {
+  height: 38px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 10px;
+  background: #ffffff;
+  color: #111827;
+  font-size: 17px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.feed-root .feed-keypad button.fn { background: #e2e8f0; font-size: 15px; }
+.feed-root .feed-keypad button.ok { background: #facc15; color: #111827; }
+.feed-root .feed-keypad button:active { transform: scale(0.95); }
+
+/* Feedback, Actions & Cliffhanger */
+.feed-root .feed-msg {
+  margin: 7px 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  background: rgba(245, 158, 11, 0.16);
+  border-left: 4px solid #f59e0b;
+}
+
+.feed-root .feed-msg.good {
+  background: rgba(34, 197, 94, 0.16);
+  border-color: #22c55e;
+}
+
+.feed-root .feed-msg.hint {
+  background: rgba(59, 130, 246, 0.15);
+  border-color: #3b82f6;
+}
+
+.feed-root .feed-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.feed-root .feed-btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 13px;
+  font-weight: 700;
+  font-size: 13.5px;
+  background: rgba(128, 128, 128, 0.18);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.feed-root .feed-btn.primary {
+  background: #facc15;
+  color: #111827;
+}
+
+.feed-root .feed-finale {
+  font-size: 16.5px;
+  font-weight: 800;
+  margin: 6px 0;
+}
+
+.feed-root .feed-cliff {
+  margin: 8px 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: #0f172a;
+  color: #f8fafc;
+  font-weight: 800;
+  font-size: 15px;
+}
+
+.feed-root .feed-cliff small {
+  display: block;
+  font-weight: 500;
+  color: #cbd5e1;
+  margin-top: 5px;
+  font-size: 12.5px;
+}
+
+.feed-root .feed-nudge {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(37, 99, 235, 0.16);
+  border-left: 4px solid #3b82f6;
+  font-size: 13px;
+}
+
+/* Modal Panel ("Why this clip?") */
+.feed-root .feed-panel {
+  position: absolute;
+  inset: 7% 4% auto;
+  max-height: 86%;
+  overflow-y: auto;
+  background: #0f172a;
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
+  padding: 14px;
+  z-index: 25;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7);
+  font-size: 13px;
+}
+
+.feed-root .feed-panel h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  color: #fff;
+}
+
+.feed-root .feed-panel table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+}
+
+.feed-root .feed-panel th,
+.feed-root .feed-panel td {
+  padding: 4px 5px;
+  border-bottom: 1px solid #1e293b;
+  text-align: right;
+  font-size: 12px;
+}
+
+.feed-root .feed-panel th:first-child,
+.feed-root .feed-panel td:first-child {
+  text-align: left;
+}
+
+/* Toast */
+.feed-root .feed-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 18%;
+  transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.92);
+  color: #fff;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+  z-index: 40;
+  max-width: 90%;
+  text-align: center;
+}
+
+.feed-root .feed-toast.on { opacity: 1; }
+
+/* ---------- 7 Distinct World Board Themes ---------- */
+.feed-root .b-glass {
+  background: linear-gradient(180deg, #1b0a33, #12002b);
+  --ink: #f5e9ff;
+  --sub: #c7a9ff;
+  --line: rgba(255, 61, 240, 0.35);
+}
+.feed-root .b-glass .feed-choice,
+.feed-root .b-glass .feed-numfield {
+  background: #24104a;
+  color: #fff;
+  border-color: rgba(255, 61, 240, 0.45);
+}
+
+.feed-root .b-paper {
+  background: #f6efdf;
+  --ink: #1a1a1a;
+  --sub: #6b5d4a;
+  --line: rgba(200, 30, 30, 0.22);
+  background-image: repeating-linear-gradient(90deg, transparent 0 28px, rgba(200, 30, 30, 0.05) 28px 29px);
+}
+
+.feed-root .b-slate {
+  background: linear-gradient(180deg, #0b2a3d, #071d2b);
+  --ink: #e6fffb;
+  --sub: #8fd9cf;
+  --line: rgba(124, 247, 212, 0.34);
+}
+.feed-root .b-slate .feed-choice,
+.feed-root .b-slate .feed-numfield {
+  background: #0f3a52;
+  color: #e6fffb;
+  border-color: rgba(124, 247, 212, 0.4);
+}
+
+.feed-root .b-grid {
+  background: #fffdf2;
+  --ink: #1d2b1d;
+  --sub: #4d6b3a;
+  --line: rgba(63, 170, 63, 0.28);
+  background-image: linear-gradient(rgba(63, 170, 63, 0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(63, 170, 63, 0.1) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.feed-root .b-chalk {
+  background: #21412f;
+  --ink: #f4f1e8;
+  --sub: #c9dcc8;
+  --line: rgba(255, 255, 255, 0.22);
+}
+.feed-root .b-chalk .feed-choice,
+.feed-root .b-chalk .feed-numfield {
+  background: #2c5440;
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.feed-root .b-white {
+  background: #ffffff;
+  --ink: #0f1e3d;
+  --sub: #5a6b8c;
+  --line: rgba(43, 111, 255, 0.2);
+}
+
+.feed-root .b-legal {
+  background: #fff7b8;
+  --ink: #2a1a0a;
+  --sub: #7a5a2a;
+  --line: rgba(211, 58, 58, 0.28);
+  background-image: repeating-linear-gradient(#fff7b8 0 26px, rgba(138, 180, 248, 0.32) 26px 27px);
+}
+
+/* ---------- Scoped M138Fmt Math Typesetting ---------- */
+.feed-root .m {
+  font-family: "Times New Roman", Times, Georgia, serif;
+  font-size: 1.08em;
+  white-space: nowrap;
+}
+
+.feed-root .m.m-block {
+  display: block;
+  text-align: center;
+  margin: 6px 0;
+}
+
+.feed-root .mf {
+  display: inline-flex;
+  flex-direction: column;
+  vertical-align: middle;
+  text-align: center;
+  line-height: 1.1;
+  margin: 0 2px;
+  font-size: 0.92em;
+}
+
+.feed-root .mfn {
+  border-bottom: 1.5px solid currentColor;
+  padding: 0 3px 1px;
+}
+
+.feed-root .mfd {
+  padding: 1px 3px 0;
+}
+
+.feed-root .ms {
+  display: inline-flex;
+  align-items: stretch;
+  vertical-align: baseline;
+}
+
+.feed-root .msi {
+  font-size: 0.65em;
+  margin-right: 1px;
+}
+
+.feed-root .msr {
+  font-size: 1.1em;
+  line-height: 1;
+}
+
+.feed-root .msb {
+  border-top: 1.5px solid currentColor;
+  padding: 0 2px;
+}
+
+.feed-root .mi {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 2px;
+}
+
+.feed-root .mis {
+  font-size: 1.45em;
+  line-height: 1;
+}
+
+.feed-root .mil {
+  display: inline-flex;
+  flex-direction: column;
+  font-size: 0.65em;
+  line-height: 1.1;
+  margin-left: 2px;
+}
+
+.feed-root .ml {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  line-height: 1;
+  margin: 0 2px;
+}
+
+.feed-root .mll {
+  font-size: 0.65em;
+  margin-top: 1px;
+}
+
+.feed-root .mt {
+  font-style: normal;
+  margin-right: 1px;
+}
+
+.feed-root table.mdt {
+  border-collapse: collapse;
+  margin: 6px 0;
+  font-size: 13.5px;
+}
+
+.feed-root table.mdt th,
+.feed-root table.mdt td {
+  border: 1px solid var(--line);
+  padding: 4px 7px;
+  text-align: center;
+}

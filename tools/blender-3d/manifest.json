@@ -1,0 +1,378 @@
+{
+  "pipeline": "math138-procedural-blender-3d",
+  "blender_version": "5.3.0",
+  "fps": 24,
+  "budget": {
+    "max_tris": 500,
+    "max_glb_kb": 100,
+    "max_clip_ms": 900
+  },
+  "out_dir": "/Volumes/Dev/tmp/agy-math138-3d",
+  "contact_sheet": "/Volumes/Dev/tmp/agy-math138-3d/blender-3d-contact-sheet.png",
+  "fighter_count": 9,
+  "total_glb_bytes": 843900,
+  "total_glb_kb": 824.1,
+  "build_seconds": 1.28,
+  "fighters": [
+    {
+      "id": "player",
+      "name": "Player",
+      "title": "All-Rounder",
+      "primary": "#1e293b",
+      "accent": "#84cc16",
+      "glb_file": "player.glb",
+      "glb_bytes": 90776,
+      "glb_kb": 88.6,
+      "gltf_magic_ok": true,
+      "tris": 240,
+      "bones": 12,
+      "materials": 6,
+      "clips": {
+        "idle": {
+          "frames": 20,
+          "duration_ms": 833.3
+        },
+        "windup": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "punch": {
+          "frames": 16,
+          "duration_ms": 666.7
+        },
+        "dodge": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "hit": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "ko": {
+          "frames": 20,
+          "duration_ms": 833.3
+        }
+      }
+    },
+    {
+      "id": "chain",
+      "name": "Knuckles Chainz",
+      "title": "Chain Rule Brawler",
+      "primary": "#ef4444",
+      "accent": "#fca5a5",
+      "glb_file": "chain.glb",
+      "glb_bytes": 92976,
+      "glb_kb": 90.8,
+      "gltf_magic_ok": true,
+      "tris": 276,
+      "bones": 12,
+      "materials": 6,
+      "clips": {
+        "idle": {
+          "frames": 20,
+          "duration_ms": 833.3
+        },
+        "windup": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "punch": {
+          "frames": 16,
+          "duration_ms": 666.7
+        },
+        "dodge": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "hit": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "ko": {
+          "frames": 20,
+          "duration_ms": 833.3
+        }
+      }
+    },
+    {
+      "id": "relrates",
+      "name": "Ladder Larry",
+      "title": "Related Rates Striker",
+      "primary": "#f59e0b",
+      "accent": "#fde68a",
+      "glb_file": "relrates.glb",
+      "glb_bytes": 93212,
+      "glb_kb": 91.0,
+      "gltf_magic_ok": true,
+      "tris": 288,
+      "bones": 12,
+      "materials": 6,
+      "clips": {
+        "idle": {
+          "frames": 20,
+          "duration_ms": 833.3
+        },
+        "windup": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "punch": {
+          "frames": 16,
+          "duration_ms": 666.7
+        },
+        "dodge": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "hit": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "ko": {
+          "frames": 20,
+          "duration_ms": 833.3
+        }
+      }
+    },
+    {
+      "id": "signchart",
+      "name": "Sgt. Sign",
+      "title": "Sign Chart Boss",
+      "primary": "#8b5cf6",
+      "accent": "#c4b5fd",
+      "glb_file": "signchart.glb",
+      "glb_bytes": 94436,
+      "glb_kb": 92.2,
+      "gltf_magic_ok": true,
+      "tris": 300,
+      "bones": 12,
+      "materials": 6,
+      "clips": {
+        "idle": {
+          "frames": 20,
+          "duration_ms": 833.3
+        },
+        "windup": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "punch": {
+          "frames": 16,
+          "duration_ms": 666.7
+        },
+        "dodge": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "hit": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "ko": {
+          "frames": 20,
+          "duration_ms": 833.3
+        }
+      }
+    },
+    {
+      "id": "optim",
+      "name": "Max Payne-ful",
+      "title": "The Optimizer",
+      "primary": "#10b981",
+      "accent": "#6ee7b7",
+      "glb_file": "optim.glb",
+      "glb_bytes": 91516,
+      "glb_kb": 89.4,
+      "gltf_magic_ok": true,
+      "tris": 264,
+      "bones": 12,
+      "materials": 6,
+      "clips": {
+        "idle": {
+          "frames": 20,
+          "duration_ms": 833.3
+        },
+        "windup": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "punch": {
+          "frames": 16,
+          "duration_ms": 666.7
+        },
+        "dodge": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "hit": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "ko": {
+          "frames": 20,
+          "duration_ms": 833.3
+        }
+      }
+    },
+    {
+      "id": "lhop",
+      "name": "Doc L'Hopital",
+      "title": "0/0 Specialist",
+      "primary": "#0ea5e9",
+      "accent": "#7dd3fc",
+      "glb_file": "lhop.glb",
+      "glb_bytes": 94880,
+      "glb_kb": 92.7,
+      "gltf_magic_ok": true,
+      "tris": 288,
+      "bones": 12,
+      "materials": 6,
+      "clips": {
+        "idle": {
+          "frames": 20,
+          "duration_ms": 833.3
+        },
+        "windup": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "punch": {
+          "frames": 16,
+          "duration_ms": 666.7
+        },
+        "dodge": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "hit": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "ko": {
+          "frames": 20,
+          "duration_ms": 833.3
+        }
+      }
+    },
+    {
+      "id": "limits",
+      "name": "The Squeeze",
+      "title": "Limits Grappler",
+      "primary": "#ec4899",
+      "accent": "#f9a8d4",
+      "glb_file": "limits.glb",
+      "glb_bytes": 92944,
+      "glb_kb": 90.8,
+      "gltf_magic_ok": true,
+      "tris": 276,
+      "bones": 12,
+      "materials": 6,
+      "clips": {
+        "idle": {
+          "frames": 20,
+          "duration_ms": 833.3
+        },
+        "windup": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "punch": {
+          "frames": 16,
+          "duration_ms": 666.7
+        },
+        "dodge": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "hit": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "ko": {
+          "frames": 20,
+          "duration_ms": 833.3
+        }
+      }
+    },
+    {
+      "id": "integrals",
+      "name": "Riemann Rex",
+      "title": "Integrals Heavyweight",
+      "primary": "#14b8a6",
+      "accent": "#5eead4",
+      "glb_file": "integrals.glb",
+      "glb_bytes": 98636,
+      "glb_kb": 96.3,
+      "gltf_magic_ok": true,
+      "tris": 300,
+      "bones": 13,
+      "materials": 6,
+      "clips": {
+        "idle": {
+          "frames": 20,
+          "duration_ms": 833.3
+        },
+        "windup": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "punch": {
+          "frames": 16,
+          "duration_ms": 666.7
+        },
+        "dodge": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "hit": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "ko": {
+          "frames": 20,
+          "duration_ms": 833.3
+        }
+      }
+    },
+    {
+      "id": "mock",
+      "name": "The Survey",
+      "title": "Mock Final Boss",
+      "primary": "#64748b",
+      "accent": "#cbd5e1",
+      "glb_file": "mock.glb",
+      "glb_bytes": 94524,
+      "glb_kb": 92.3,
+      "gltf_magic_ok": true,
+      "tris": 276,
+      "bones": 12,
+      "materials": 6,
+      "clips": {
+        "idle": {
+          "frames": 20,
+          "duration_ms": 833.3
+        },
+        "windup": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "punch": {
+          "frames": 16,
+          "duration_ms": 666.7
+        },
+        "dodge": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "hit": {
+          "frames": 12,
+          "duration_ms": 500.0
+        },
+        "ko": {
+          "frames": 20,
+          "duration_ms": 833.3
+        }
+      }
+    }
+  ]
+}
