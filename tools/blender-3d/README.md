@@ -4,10 +4,18 @@ Zero-bloat, 100% offline headless Blender script that procedurally builds, rigs,
 
 > **Note:** Per ADR-0001, the shipping game uses the 2D-first Canvas renderer (`js/arena-renderer.js`) through the Dec 16 final. These 3D assets are generated into `/Volumes/Dev/tmp/agy-math138-3d/` (outside git) and are ready for a clean Dec 9 / post-final `window.M138Arena` swap.
 
-## 1-Line Regenerate Command
+## 1-Line Regenerate Commands
+
+GLB models + 3×3 contact sheet:
 
 ```bash
 /opt/homebrew/bin/blender --background --python /Volumes/Dev/code/agy-math-138-game/tools/blender-3d/build_3d_fighters.py
+```
+
+Transparent 256×256 3D fighter pose sprites (`assets/fight-3d/`, 54 PNGs = 9 fighters × 6 poses) + verification contact sheet:
+
+```bash
+/opt/homebrew/bin/blender --background --python /Volumes/Dev/code/agy-math-138-game/tools/blender-3d/render_fight_sprites.py
 ```
 
 Optional flags (pass after `--`):
@@ -21,6 +29,7 @@ Optional flags (pass after `--`):
 - **GLBs (`< 100 KB` each):** `/Volumes/Dev/tmp/agy-math138-3d/{player,chain,relrates,signchart,optim,lhop,limits,integrals,mock}.glb`
 - **3×3 Contact Sheet:** `/Volumes/Dev/tmp/agy-math138-3d/blender-3d-contact-sheet.png`
 - **Verified Manifest (in git):** `tools/blender-3d/manifest.json`
+- **Transparent 3D Fight Pose Sprites (in git, `< 25 KB` each, `< 1 MB` total):** `assets/fight-3d/<fighterId>_<pose>.png` (54 RGBA PNGs: `player` facing right, 8 opponents facing left, 6 peak poses each) + `/Volumes/Dev/tmp/agy-math138-3d/fight-3d-sprites-sheet.png`
 
 ## Enforced Budgets & Rig Contract
 

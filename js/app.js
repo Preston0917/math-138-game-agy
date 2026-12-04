@@ -118,9 +118,74 @@
     state = Core ? Core.load() : {};
     if (Fight && Fight.ensureFightState) Fight.ensureFightState(state);
     if (Notebook && Notebook.ensureNotebook) Notebook.ensureNotebook(state);
-    if (!state.settings) state.settings = { sound: false, lite: false };
+    if (!state.settings) state.settings = { sound: false, lite: false, renderMode: '3d' };
+    if (state.settings.renderMode !== '2d' && state.settings.renderMode !== '3d') {
+      state.settings.renderMode = '3d';
+    }
     if (!state.checklist) state.checklist = {};
     applyLiteClass();
+    syncRenderMode();
+  }
+
+  function getRenderMode() {
+    return (state && state.settings && state.settings.renderMode === '2d') ? '2d' : '3d';
+  }
+
+  function syncRenderMode() {
+    var mode = getRenderMode();
+    if (Arena && typeof Arena.setRenderMode === 'function') {
+      Arena.setRenderMode(mode);
+    }
+    if (arenaCtrl && typeof arenaCtrl.setRenderMode === 'function') {
+      arenaCtrl.setRenderMode(mode);
+    }
+    if (previewCtrl && typeof previewCtrl.setRenderMode === 'function') {
+      previewCtrl.setRenderMode(mode);
+    }
+    if (appEl) {
+      appEl.querySelectorAll('.mode-pill[data-rmode]').forEach(function (btn) {
+        var on = btn.getAttribute('data-rmode') === mode;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+  }
+
+  function setRenderMode(nextMode, silent) {
+    var mode = nextMode === '2d' ? '2d' : '3d';
+    if (!state.settings) state.settings = { sound: false, lite: false, renderMode: mode };
+    state.settings.renderMode = mode;
+    saveState();
+    syncRenderMode();
+    if (!silent) {
+      var isLite = document.body.classList.contains('lite');
+      if (mode === '3d' && isLite) {
+        toast('3D saved (2D active while Lite Mode is on)', 'info');
+      } else {
+        toast(mode === '3d' ? '3D Studio Fighters active' : '2D Vector Fighters active', 'info');
+      }
+    }
+  }
+
+  function renderModeToggleHtml(extraClass) {
+    var mode = getRenderMode();
+    return (
+      '<div class="mode-toggle' + (extraClass ? ' ' + extraClass : '') + '" role="group" aria-label="Fighter render mode">' +
+        '<button type="button" class="mode-pill' + (mode === '3d' ? ' is-active' : '') + '" data-rmode="3d" aria-pressed="' + (mode === '3d' ? 'true' : 'false') + '">3D</button>' +
+        '<button type="button" class="mode-pill' + (mode === '2d' ? ' is-active' : '') + '" data-rmode="2d" aria-pressed="' + (mode === '2d' ? 'true' : 'false') + '">2D</button>' +
+      '</div>'
+    );
+  }
+
+  function bindModeToggles(container) {
+    if (!container) return;
+    container.querySelectorAll('.mode-pill[data-rmode]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var target = btn.getAttribute('data-rmode');
+        if (target === getRenderMode()) return;
+        setRenderMode(target);
+      });
+    });
   }
 
   function saveState() {
@@ -308,7 +373,8 @@
     html +=
       '<div class="topbar">' +
         '<div class="topbar-title">🥊 MATH 138 Arena</div>' +
-        '<div style="display:flex;gap:6px">' +
+        '<div class="topbar-actions">' +
+          renderModeToggleHtml() +
           '<button type="button" class="icon-btn" data-nav="checklist" title="Dec 15 Night-Before Checklist">🌙 Dec 15</button>' +
           '<button type="button" class="icon-btn" data-nav="settings" title="Settings">⚙️</button>' +
         '</div>' +
@@ -446,6 +512,7 @@
     html += '</div></div>';
 
     appEl.innerHTML = html;
+    bindModeToggles(appEl);
 
     // Bind home events
     appEl.querySelectorAll('[data-nav]').forEach(function (el) {
@@ -583,7 +650,10 @@
       '<div class="topbar">' +
         '<button type="button" class="icon-btn" id="btn-back-fight">← Exit</button>' +
         '<div class="topbar-title">' + esc(headerTitle) + '</div>' +
-        '<span class="pill pill-accent">⚡ ' + (state.xp || 0) + '</span>' +
+        '<div class="topbar-actions">' +
+          renderModeToggleHtml() +
+          '<span class="pill pill-accent">⚡ ' + (state.xp || 0) + '</span>' +
+        '</div>' +
       '</div>' +
       '<div id="arena-mount"></div>' +
       '<div id="pace-slot"></div>' +
@@ -598,6 +668,7 @@
       '</div>' +
       '<div class="step-box" id="step-box"></div>';
 
+    bindModeToggles(appEl);
     document.getElementById('btn-back-fight').addEventListener('click', function () {
       var back = session && session.returnTo;
       session = null;
@@ -610,6 +681,7 @@
     var mountEl = document.getElementById('arena-mount');
     arenaCtrl = Arena.mount(mountEl);
     applyLiteClass();
+    if (arenaCtrl && arenaCtrl.setRenderMode) arenaCtrl.setRenderMode(getRenderMode());
     arenaCtrl.setMatchup({
       opponentId: session.opponentId,
       equipped: Items.getEquipped(state),
@@ -1374,8 +1446,12 @@
         '<span class="pill pill-gold">' + unlockedGear.length + ' / ' + Items.GEAR.length + '</span>' +
       '</div>' +
       '<div class="locker-stage">' +
+        '<div class="locker-stage-hd">' +
+          '<span class="locker-stage-lbl">Live Fighter Preview</span>' +
+          renderModeToggleHtml() +
+        '</div>' +
         '<div id="locker-preview"></div>' +
-        '<div class="tiny" style="margin-top:4px">Live Fighter Preview — tap unlocked gear below to equip!</div>' +
+        '<div class="tiny" style="margin-top:4px">Tap unlocked gear below to equip live!</div>' +
       '</div>';
 
     // Milestones
@@ -1421,10 +1497,12 @@
     html += '</div>';
 
     appEl.innerHTML = html;
+    bindModeToggles(appEl);
 
     previewCtrl = Arena.renderFighterPreview(document.getElementById('locker-preview'), {
       fighterId: 'player',
       equipped: Items.getEquipped(state),
+      mode: getRenderMode(),
       lite: document.body.classList.contains('lite')
     });
 
@@ -1511,6 +1589,10 @@
       '</div>' +
       '<div class="card">' +
         '<div class="card-title" style="margin-bottom:8px">Display &amp; Motion</div>' +
+        '<div class="setting-row">' +
+          '<div><strong>Fighter Graphics</strong><br><span class="tiny">3D Blender Studio Sprites or 2D Vector Canvas (auto-switches to 2D in Lite mode).</span></div>' +
+          renderModeToggleHtml('mode-toggle-lg') +
+        '</div>' +
         '<label class="check-row">' +
           '<input type="checkbox" id="st-lite" ' + (state.settings.lite ? 'checked' : '') + '>' +
           '<span><strong>Lite / Reduced Motion Mode</strong><br><span class="tiny">Disables heavy canvas sparks, hitstop, and blur effects for low battery or focus.</span></span>' +
@@ -1534,6 +1616,7 @@
       '</div>';
 
     document.getElementById('btn-st-home').addEventListener('click', renderHome);
+    bindModeToggles(appEl);
     document.getElementById('st-lite').addEventListener('change', function (e) {
       state.settings.lite = e.target.checked;
       saveState();
@@ -1647,6 +1730,8 @@
   var appApi = {
     getState: function () { return state; },
     setActiveTab: setActiveTab,
+    setRenderMode: setRenderMode,
+    getRenderMode: getRenderMode,
     startFight: startFight,
     startSurvey: startSurvey,
     renderHome: renderHome

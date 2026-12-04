@@ -647,6 +647,52 @@
       face + '</svg>';
   }
 
+  // ---------------- 3D Blender Asset Paths & Character Avatar Badge ----------------
+  var ASSET_3D_BASE = 'assets/feed-3d/';
+
+  function world3DSrc(worldId) {
+    var w = WORLD_MAP[worldId] ? worldId : 'orbit';
+    return ASSET_3D_BASE + 'world_' + w + '.png';
+  }
+
+  function char3DSrc(worldId, role, pose) {
+    var w = WORLD_MAP[worldId] ? worldId : 'orbit';
+    var r = (role === 'ally' || role === 'rival') ? role : 'hero';
+    var p = pose === 'react' ? 'react' : 'idle';
+    return ASSET_3D_BASE + 'char_' + w + '_' + r + '_' + p + '.png';
+  }
+
+  function avatar3D(worldId, role, size) {
+    var w, r, sz, c;
+    if (worldId && typeof worldId === 'object') {
+      c = worldId;
+      w = WORLD_MAP[c.worldId] || WORLDS[0];
+      r = (c.role === 'ally' || c.role === 'rival') ? c.role : 'hero';
+      sz = typeof role === 'number' ? role : (size || 40);
+    } else if (typeof worldId === 'string' && !WORLD_MAP[worldId] && CAST_MAP[worldId]) {
+      c = CAST_MAP[worldId];
+      w = WORLD_MAP[c.worldId] || WORLDS[0];
+      r = (c.role === 'ally' || c.role === 'rival') ? c.role : 'hero';
+      sz = typeof role === 'number' ? role : (size || 40);
+    } else {
+      w = WORLD_MAP[worldId] || WORLDS[0];
+      r = (role === 'ally' || role === 'rival') ? role : 'hero';
+      sz = size || 40;
+      c = w.cast.filter(function (m) { return m.role === r; })[0] || w.cast[0];
+    }
+    var src = char3DSrc(w.id, r, 'idle');
+    var ring = (c && c.color) || (w.palette && w.palette.accent) || '#39f3ff';
+    var bg = (w.palette && w.palette.bg) || '#1e293b';
+    var bg2 = (w.palette && w.palette.bg2) || '#0f172a';
+    var name = (c && c.name) || w.name;
+    return '<span class="feed-avatar feed-avatar-3d" data-world="' + esc(w.id) + '" data-role="' + esc(r) + '"' +
+      ' style="width:' + sz + 'px;height:' + sz + 'px;--av-ring:' + esc(ring) + ';--av-bg:' + esc(bg) + ';--av-bg2:' + esc(bg2) + '"' +
+      ' role="img" aria-label="' + esc(name) + '">' +
+      '<img class="feed-avatar-3d-img" src="' + esc(src) + '" alt="' + esc(name) + '" width="' + sz + '" height="' + sz + '" decoding="async"/>' +
+      '<span class="feed-avatar-3d-fb" aria-hidden="true">' + avatarSVG(c, sz) + '</span>' +
+      '</span>';
+  }
+
   return {
     WORLDS: WORLDS,
     WORLD_IDS: WORLD_IDS,
@@ -658,6 +704,9 @@
     castById: castById,
     fill: fill,
     backdropSVG: backdropSVG,
-    avatarSVG: avatarSVG
+    avatarSVG: avatarSVG,
+    world3DSrc: world3DSrc,
+    char3DSrc: char3DSrc,
+    avatar3D: avatar3D
   };
 });

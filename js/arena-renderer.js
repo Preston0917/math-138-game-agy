@@ -1,17 +1,171 @@
-/* js/arena-renderer.js — Flagship 2D Articulated Fight Arena & Character Engine
+/* js/arena-renderer.js — Flagship 3D Studio-Sprite + 2D Articulated Fight Arena Engine
  * Exposes window.M138Arena (+ CommonJS module.exports for Node tests).
  * Fulfills specs/ANIMATION-AND-CHARACTERS.md:
+ *   - Real Blender 5.3 studio-lit 3D fighter pose sprites (assets/fight-3d/<id>_<pose>.png,
+ *     9 fighters × 6 poses: idle, windup, punch, dodge, hit, ko) with crisp 3D / 2D toggle
  *   - 9 completely distinct fighter silhouettes & props (Player + 7 topic bosses + The Survey)
  *   - Live visibly-rendered equipped Player cosmetics (gloves, headband, trunks, belt, aura)
- *   - Chapter-tied signature moves with anticipation, large ring translation, squash/stretch,
- *     impact spark + <=60ms hitstop, overshoot & settle, motion afterimages
+ *   - Chapter-tied signature moves & VFX overlays with anticipation, large ring translation,
+ *     squash/stretch, impact spark + <=60ms hitstop, overshoot & settle, motion afterimages
  *   - Hard timing cap: every gameplay animation <= 900ms (ANIM_MAX_MS), immediately interruptible
- *   - Respects prefers-reduced-motion & .lite low-battery mode
+ *   - Respects prefers-reduced-motion & .lite low-battery mode (graceful 2D fallback)
  */
 (function (root) {
   'use strict';
 
   var ANIM_MAX_MS = 900;
+  var SPRITE_BASE = 'assets/fight-3d/';
+  var SPRITE_POSES = ['idle', 'windup', 'punch', 'dodge', 'hit', 'ko'];
+  var FIGHTER_IDS = ['player', 'chain', 'relrates', 'signchart', 'optim', 'lhop', 'limits', 'integrals', 'mock'];
+
+  var spriteCache = Object.create(null);
+  var modeListeners = [];
+
+  function normalizeRenderMode(mode) {
+    return mode === '2d' ? '2d' : '3d';
+  }
+
+  function readInitialRenderMode() {
+    try {
+      if (root && root.localStorage) {
+        var raw = root.localStorage.getItem('m138game.v1');
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && parsed.settings && (parsed.settings.renderMode === '2d' || parsed.settings.renderMode === '3d')) {
+            return parsed.settings.renderMode;
+          }
+        }
+        var direct = root.localStorage.getItem('m138game.renderMode');
+        if (direct === '2d' || direct === '3d') return direct;
+      }
+    } catch (_) {}
+    return '3d';
+  }
+
+  var globalRenderMode = readInitialRenderMode();
+
+  function isBodyLite() {
+    try {
+      return !!(typeof document !== 'undefined' && document.body && document.body.classList && document.body.classList.contains('lite'));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function setGlobalRenderMode(mode) {
+    var next = normalizeRenderMode(mode);
+    globalRenderMode = next;
+    try {
+      if (root && root.localStorage) {
+        root.localStorage.setItem('m138game.renderMode', next);
+      }
+    } catch (_) {}
+    for (var i = 0; i < modeListeners.length; i++) {
+      try { modeListeners[i](next); } catch (_) {}
+    }
+    return next;
+  }
+
+  function getGlobalRenderMode() {
+    return globalRenderMode;
+  }
+
+  function normalizeFighterId(id) {
+    if (FIGHTER_IDS.indexOf(id) >= 0) return id;
+    return 'chain';
+  }
+
+  function normalizePoseName(pose) {
+    if (SPRITE_POSES.indexOf(pose) >= 0) return pose;
+    return 'idle';
+  }
+
+  function loadSprite(fighterId, pose, onReady) {
+    if (typeof Image === 'undefined') return null;
+    var fid = normalizeFighterId(fighterId);
+    var p = normalizePoseName(pose);
+    var key = fid + '_' + p;
+    var entry = spriteCache[key];
+
+    if (entry) {
+      if (entry.status === 'ready') {
+        return entry.img;
+      }
+      if (entry.status === 'loading' && onReady && entry.listeners.indexOf(onReady) < 0) {
+        entry.listeners.push(onReady);
+      }
+      return null;
+    }
+
+    var img = new Image();
+    entry = {
+      img: img,
+      status: 'loading',
+      listeners: onReady ? [onReady] : []
+    };
+    spriteCache[key] = entry;
+
+    function flushReady(syncCall) {
+      if (entry.status === 'ready') return;
+      if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+        entry.status = 'ready';
+        var cbs = entry.listeners.slice();
+        entry.listeners.length = 0;
+        if (!syncCall) {
+          for (var i = 0; i < cbs.length; i++) {
+            try { cbs[i](img); } catch (_) {}
+          }
+        }
+      } else {
+        entry.status = 'error';
+        entry.listeners.length = 0;
+      }
+    }
+
+    img.onload = function () { flushReady(false); };
+    img.onerror = function () {
+      entry.status = 'error';
+      entry.listeners.length = 0;
+    };
+    try { img.decoding = 'sync'; } catch (_) {}
+    img.src = SPRITE_BASE + fid + '_' + p + '.png';
+
+    if (img.complete && img.naturalWidth > 0) {
+      flushReady(true);
+      return entry.img;
+    }
+    return null;
+  }
+
+  function getReadySprite(fighterId, pose, onReady) {
+    var img = loadSprite(fighterId, pose, onReady);
+    if (img && img.complete && img.naturalWidth > 0) return img;
+    return null;
+  }
+
+  function preloadFighter(fighterId, onAnyReady) {
+    var fid = normalizeFighterId(fighterId);
+    for (var i = 0; i < SPRITE_POSES.length; i++) {
+      loadSprite(fid, SPRITE_POSES[i], onAnyReady);
+    }
+  }
+
+  function preloadMatchup(opponentId, onAnyReady) {
+    preloadFighter('player', onAnyReady);
+    if (opponentId && opponentId !== 'player') {
+      preloadFighter(opponentId, onAnyReady);
+    }
+  }
+
+  function warmIdleRoster() {
+    if (typeof Image === 'undefined' || globalRenderMode !== '3d' || isBodyLite()) return;
+    for (var i = 0; i < FIGHTER_IDS.length; i++) {
+      loadSprite(FIGHTER_IDS[i], 'idle');
+    }
+  }
+  if (typeof Image !== 'undefined' && typeof setTimeout === 'function') {
+    setTimeout(warmIdleRoster, 0);
+  }
 
   var FIGHTER_PALETTES = {
     player:    { name: 'Player',          color: '#38bdf8', accent: '#f8fafc', bg1: '#0f172a', bg2: '#1e293b', glow: 'rgba(56,189,248,0.28)' },
@@ -954,6 +1108,479 @@
   }
 
   /* =========================================================================
+   * 3D Studio-Lit Sprite Renderer + Cosmetics + Chapter-Tied VFX Overlays
+   * (Sprites are 256×256 RGBA: player faces right, opponents face left, feet at ~90% y)
+   * ========================================================================= */
+  var SPRITE_DRAW_SIZE = 152;
+  var SPRITE_ANCHOR_X = 0.50;
+  var SPRITE_ANCHOR_Y = 0.90;
+
+  function drawSparkleStar(ctx, x, y, r, color) {
+    ctx.save();
+    ctx.fillStyle = color || '#fef9c3';
+    ctx.beginPath();
+    ctx.moveTo(x, y - r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.quadraticCurveTo(x, y, x, y + r);
+    ctx.quadraticCurveTo(x, y, x - r, y);
+    ctx.quadraticCurveTo(x, y, x, y - r);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawPlayerCosmetics3DBack(ctx, pose, t, equipped, lite) {
+    var eq = equipped || {};
+    if (lite) return;
+
+    // Aura radial glow + orbiting energy motes behind 3D fighter
+    if (eq.aura) {
+      ctx.save();
+      var pulse = 0.80 + 0.20 * Math.sin(t * 6.5);
+      var grad = ctx.createRadialGradient(4, -56, 8, 4, -56, 62 * pulse);
+      grad.addColorStop(0, eq.aura.color || '#38bdf8');
+      grad.addColorStop(0.55, 'rgba(56,189,248,0.18)');
+      grad.addColorStop(1, 'rgba(56,189,248,0)');
+      ctx.globalAlpha = 0.52;
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(4, -56, 62 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.globalAlpha = 0.88;
+      ctx.fillStyle = eq.aura.accent || '#fde047';
+      for (var ai = 0; ai < 5; ai++) {
+        var ang = t * 3.8 + ai * ((Math.PI * 2) / 5);
+        ctx.beginPath();
+        ctx.arc(4 + Math.cos(ang) * 38, -58 + Math.sin(ang) * 30, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Trunks stance floor ring accent
+    if (eq.trunks) {
+      ctx.save();
+      ctx.strokeStyle = eq.trunks.color || '#7c3aed';
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(2, -1, 30, 7, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawPlayerCosmetics3DFront(ctx, pose, t, equipped, lite) {
+    var eq = equipped || {};
+    var sp = pose.spritePose || 'idle';
+    if (sp === 'ko') return;
+
+    ctx.save();
+
+    // Headband shimmer + fluttering energy ribbon tails
+    if (eq.headband && !lite) {
+      var hx = sp === 'dodge' ? 14 : sp === 'punch' ? 14 : 4;
+      var hy = sp === 'dodge' ? -68 : -96;
+      var wave = Math.sin(t * 9.5) * 4;
+      ctx.save();
+      ctx.strokeStyle = eq.headband.color || '#f59e0b';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(hx - 14, hy);
+      ctx.quadraticCurveTo(hx - 26, hy + 2 + wave, hx - 36, hy + 6 + wave * 1.3);
+      ctx.moveTo(hx - 14, hy + 2);
+      ctx.quadraticCurveTo(hx - 24, hy + 8 - wave * 0.5, hx - 31, hy + 12 + wave);
+      ctx.stroke();
+      ctx.strokeStyle = eq.headband.accent || '#fef08a';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(hx - 12, hy - 1);
+      ctx.lineTo(hx + 12, hy - 1);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Gloves energy glow rings synced to equipped gloves
+    if (eq.gloves) {
+      var gx = sp === 'punch' ? 42 : sp === 'dodge' ? 16 : sp === 'windup' ? 12 : 24;
+      var gy = sp === 'punch' ? -58 : sp === 'dodge' ? -44 : -64;
+      var gr = (sp === 'punch' ? 16 : 11) + Math.sin(t * 8) * 1.4;
+      ctx.save();
+      var gGrad = ctx.createRadialGradient(gx, gy, 2, gx, gy, gr * 1.45);
+      gGrad.addColorStop(0, eq.gloves.accent || '#fef08a');
+      gGrad.addColorStop(0.5, eq.gloves.color || '#ef4444');
+      gGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = sp === 'punch' ? 0.72 : 0.48;
+      ctx.fillStyle = gGrad;
+      ctx.beginPath();
+      ctx.arc(gx, gy, gr * 1.45, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.globalAlpha = 0.85;
+      ctx.strokeStyle = eq.gloves.accent || '#ffffff';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(gx, gy, gr * 0.78, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Speed flare on counter punch
+      if (sp === 'punch' && (pose.punchExt || 0) > 0.35 && !lite) {
+        ctx.strokeStyle = eq.gloves.accent || '#bae6fd';
+        ctx.lineWidth = 2.6;
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        ctx.moveTo(gx - 8, gy - 10); ctx.lineTo(gx - 42, gy - 14);
+        ctx.moveTo(gx - 8, gy + 10); ctx.lineTo(gx - 38, gy + 14);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else if (sp === 'punch' && (pose.punchExt || 0) > 0.35 && !lite) {
+      // Default cyan counter speed flare
+      ctx.save();
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 2.4;
+      ctx.globalAlpha = 0.82;
+      ctx.beginPath();
+      ctx.moveTo(32, -68); ctx.lineTo(-4, -72);
+      ctx.moveTo(32, -48); ctx.lineTo(0, -44);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Championship Belt golden gleam + orbiting crown/waist sparkles
+    if (eq.belt) {
+      var bx = sp === 'dodge' ? -2 : 4;
+      var by = sp === 'dodge' ? -44 : -55;
+      ctx.save();
+      var bGrad = ctx.createRadialGradient(bx, by, 2, bx, by, 22);
+      bGrad.addColorStop(0, eq.belt.accent || '#fef9c3');
+      bGrad.addColorStop(0.45, eq.belt.color || '#eab308');
+      bGrad.addColorStop(1, 'rgba(234,179,8,0)');
+      ctx.globalAlpha = 0.58 + 0.22 * Math.sin(t * 7);
+      ctx.fillStyle = bGrad;
+      ctx.beginPath();
+      ctx.ellipse(bx, by, 22, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (!lite) {
+        var sp1 = 5.5 + Math.sin(t * 9) * 2;
+        var sp2 = 4.2 + Math.cos(t * 8) * 1.8;
+        drawSparkleStar(ctx, bx + 11, by - 4, sp1, '#fef9c3');
+        drawSparkleStar(ctx, bx - 10, by + 3, sp2, eq.belt.color || '#facc15');
+        drawSparkleStar(ctx, bx + 4, -108 + Math.sin(t * 6) * 2, 4.8, '#fde047');
+      }
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  /* Chapter-tied VFX overlays for 3D Opponents (local space: feet at (0,0), facing LEFT -x!) */
+  function drawChapterVfx3DBack(ctx, fighterId, pose, t, lite) {
+    if (lite || pose.spritePose === 'ko') return;
+    var ext = pose.punchExt || 0;
+    var w = pose.windup || 0;
+    var active = Math.max(ext, w * 0.75);
+
+    ctx.save();
+    if (fighterId === 'chain') {
+      // Glowing concentric nested chain rings f(g(x)) behind Knuckles
+      ctx.translate(4, -64);
+      var rOut = 42 + w * 6 + ext * 8;
+      ctx.strokeStyle = 'rgba(239,68,68,' + (0.35 + active * 0.45) + ')';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, rOut, 0.35 + t * 1.8, Math.PI * 1.7 + t * 1.8);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(251,146,60,' + (0.4 + active * 0.5) + ')';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.arc(-ext * 22, -ext * 8, 25, -t * 3.0, Math.PI * 1.75 - t * 3.0);
+      ctx.stroke();
+    } else if (fighterId === 'relrates') {
+      // Glowing wall-ladder right triangle prop behind Larry
+      var slide = Math.sin(t * 3.2) * 5 + ext * 22;
+      var wallX = 36;
+      var topY = clamp(-96 + slide * 0.85, -102, -32);
+      var baseX = clamp(-14 - slide, -48, 8);
+      ctx.strokeStyle = 'rgba(245,158,11,' + (0.34 + active * 0.45) + ')';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(wallX, -104); ctx.lineTo(wallX, 0); ctx.lineTo(baseX - 8, 0);
+      ctx.stroke();
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(wallX - 2, topY); ctx.lineTo(baseX, -2);
+      ctx.stroke();
+    } else if (fighterId === 'optim') {
+      // Glowing parabolic peak arch f'(x)=0 behind Max
+      ctx.strokeStyle = 'rgba(16,185,129,' + (0.38 + active * 0.48) + ')';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-48, 0);
+      ctx.quadraticCurveTo(0, -134 - ext * 16, 48, 0);
+      ctx.stroke();
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-22, -68 - ext * 8); ctx.lineTo(22, -68 - ext * 8);
+      ctx.stroke();
+    } else if (fighterId === 'integrals') {
+      // Glowing stepped Riemann rectangle slices under curve behind Rex
+      var bars = ext > 0.25 ? 6 : 4;
+      var slamScale = ext > 0.5 ? (1 - (ext - 0.5) * 0.4) : (1 + ext * 0.45);
+      for (var bi = 0; bi < bars; bi++) {
+        var bx = -44 + bi * (88 / bars) - ext * 26;
+        var bw = (88 / bars) - 2;
+        var bh = (26 + Math.sin(bi * 0.9 + t * 2.5) * 14 + bi * 7) * slamScale;
+        ctx.fillStyle = 'rgba(20,184,166,' + (0.20 + active * 0.28) + ')';
+        ctx.strokeStyle = '#5eead4';
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(bx, -bh, bw, bh);
+        ctx.strokeRect(bx, -bh, bw, bh);
+      }
+    } else if (fighterId === 'mock') {
+      // Concentric rotating 7-chapter-color ring behind The Survey
+      var ringColors = ['#ef4444', '#f59e0b', '#8b5cf6', '#10b981', '#0ea5e9', '#ec4899', '#14b8a6'];
+      ctx.translate(0, -64);
+      ctx.strokeStyle = 'rgba(234,179,8,' + (0.38 + active * 0.45) + ')';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(0, 0, 50, 0, Math.PI * 2); ctx.stroke();
+      for (var ci = 0; ci < ringColors.length; ci++) {
+        var ang = t * 2.0 + (ci * Math.PI * 2) / ringColors.length;
+        var rad = 42 - ext * 10;
+        ctx.fillStyle = ringColors[ci];
+        ctx.beginPath();
+        ctx.arc(Math.cos(ang) * rad, Math.sin(ang) * rad, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawChapterVfx3DFront(ctx, fighterId, pose, t, lite) {
+    if (lite || pose.spritePose === 'ko') return;
+    var ext = pose.punchExt || 0;
+    var w = pose.windup || 0;
+    if (ext < 0.08 && w < 0.15) {
+      // Subtle signature idle accent for signchart / lhop / limits
+      if (fighterId === 'lhop') {
+        ctx.save();
+        var cy = -72 + Math.sin(t * 4) * 4;
+        ctx.translate(-34, cy);
+        ctx.fillStyle = 'rgba(14,165,233,0.28)';
+        ctx.strokeStyle = '#67e8f9';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(0, -14); ctx.lineTo(12, 0); ctx.lineTo(0, 14); ctx.lineTo(-12, 0); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 9px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('0/0', 0, 3);
+        ctx.restore();
+      }
+      return;
+    }
+
+    ctx.save();
+    if (fighterId === 'chain') {
+      // Linked fiery chain rings + uppercut slash arc punching LEFT (-x)
+      var gx = -28 - ext * 44;
+      var gy = -56 - ext * 22;
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 3;
+      for (var ci = 1; ci <= 4; ci++) {
+        var frac = ci / 5;
+        ctx.beginPath();
+        ctx.ellipse(lerp(-10, gx, frac), lerp(-60, gy, frac), 6, 3.5, -0.4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (ext > 0.22) {
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(gx + 10, gy + 12, 34, Math.PI * 0.72, Math.PI * 1.65);
+        ctx.stroke();
+      }
+    } else if (fighterId === 'relrates') {
+      // Glowing velocity vector arrows (dy/dt down, dx/dt left!) + speed lines
+      ctx.strokeStyle = '#fde047';
+      ctx.fillStyle = '#fde047';
+      ctx.lineWidth = 2.6;
+      var vx = -22 - ext * 46;
+      ctx.beginPath();
+      ctx.moveTo(vx + 36, -64); ctx.lineTo(vx, -64);
+      ctx.moveTo(vx + 8, -70); ctx.lineTo(vx, -64); ctx.lineTo(vx + 8, -58);
+      ctx.moveTo(32, -92); ctx.lineTo(32, -58 - (1 - ext) * 14);
+      ctx.stroke();
+      ctx.font = 'bold 10px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('dx/dt', vx + 16, -74);
+    } else if (fighterId === 'signchart') {
+      // Dashed zero-line barrier + sweeping sign-flip beam (- -> +)
+      var flipped = ext > 0.35;
+      var barX = flipped ? -56 : -24;
+      ctx.strokeStyle = flipped ? '#e879f9' : '#a78bfa';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(barX, -112); ctx.lineTo(barX, 2); ctx.stroke();
+      ctx.setLineDash([]);
+      if (ext > 0.15) {
+        var beamGrad = ctx.createLinearGradient(0, -64, -95 * ext, -64);
+        beamGrad.addColorStop(0, 'rgba(139,92,246,0.15)');
+        beamGrad.addColorStop(1, flipped ? 'rgba(232,121,249,0.85)' : 'rgba(96,165,250,0.8)');
+        ctx.strokeStyle = beamGrad;
+        ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.moveTo(-12, -64); ctx.lineTo(-18 - ext * 76, -64); ctx.stroke();
+      }
+      ctx.font = 'bold 16px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = flipped ? '#f0abfc' : '#60a5fa';
+      ctx.fillText(flipped ? '+ 0 −' : '− 0 +', barX, -86);
+    } else if (fighterId === 'optim') {
+      // Parabolic peak vertex shockwave slam!
+      if (ext > 0.25) {
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(-28 - ext * 26, -34, 24 + ext * 20, Math.PI * 0.85, Math.PI * 2.15);
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.font = 'bold 11px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText("f'=0", -28 - ext * 24, -64);
+      }
+    } else if (fighterId === 'lhop') {
+      // 0/0 prism shattering into twin f'/g' cyan lightning bolts!
+      var rx = -24 - ext * 44;
+      var ry = -64;
+      if (ext < 0.30) {
+        ctx.save();
+        ctx.translate(rx, ry);
+        ctx.fillStyle = 'rgba(14,165,233,0.38)';
+        ctx.strokeStyle = '#67e8f9';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(0, -18); ctx.lineTo(15, 0); ctx.lineTo(0, 18); ctx.lineTo(-15, 0); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 10px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('0/0', 0, 3.5);
+        ctx.restore();
+      } else {
+        ctx.strokeStyle = '#67e8f9';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(rx + 26, ry - 12); ctx.lineTo(rx + 4, ry - 20); ctx.lineTo(rx + 10, ry - 9); ctx.lineTo(rx - 22, ry - 16);
+        ctx.moveTo(rx + 26, ry + 10); ctx.lineTo(rx + 4, ry + 2); ctx.lineTo(rx + 10, ry + 13); ctx.lineTo(rx - 22, ry + 6);
+        ctx.stroke();
+        ctx.fillStyle = '#e0f2fe';
+        ctx.font = 'bold 11px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText("f'/g'", rx - 4, ry - 24);
+      }
+    } else if (fighterId === 'limits') {
+      // Closing squeeze brackets [ L ] clamping inward!
+      var spread = 32 + w * 14 - ext * 22;
+      var reachX = -22 - ext * 44;
+      ctx.strokeStyle = '#f472b6';
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(reachX - spread + 8, -88);
+      ctx.lineTo(reachX - spread, -88);
+      ctx.lineTo(reachX - spread, -40);
+      ctx.lineTo(reachX - spread + 8, -40);
+      ctx.moveTo(reachX + spread - 8, -88);
+      ctx.lineTo(reachX + spread, -88);
+      ctx.lineTo(reachX + spread, -40);
+      ctx.lineTo(reachX + spread - 8, -40);
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(reachX, -64, 5.5 + ext * 3, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (fighterId === 'integrals') {
+      // Forward slamming Riemann slices flash
+      if (ext > 0.25) {
+        ctx.strokeStyle = '#5eead4';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-26 - ext * 38, -82); ctx.lineTo(-26 - ext * 38, -6);
+        ctx.stroke();
+        ctx.fillStyle = '#ccfbf1';
+        ctx.font = 'bold 18px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('∫', -36 - ext * 34, -52);
+      }
+    } else if (fighterId === 'mock') {
+      // Golden exam convergence beam!
+      if (ext > 0.22) {
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(-18, -64); ctx.lineTo(-26 - ext * 72, -64);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawFighter3D(ctx, fighterId, pose, t, equipped, lite, img) {
+    if (!img) return false;
+    var bob = pose.bob || 0;
+    var tilt = pose.tilt3d || 0;
+    var sz = SPRITE_DRAW_SIZE;
+    var pal = FIGHTER_PALETTES[fighterId] || FIGHTER_PALETTES.chain;
+
+    ctx.save();
+    ctx.translate(0, bob);
+
+    // Subtle rim backlight halo so 3D studio render pops off dark arena
+    if (!lite && pose.spritePose !== 'ko') {
+      ctx.save();
+      var halo = ctx.createRadialGradient(0, -58, 6, 0, -58, 54);
+      halo.addColorStop(0, pal.glow);
+      halo.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(0, -58, 54, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Back cosmetics / chapter VFX
+    if (fighterId === 'player') {
+      drawPlayerCosmetics3DBack(ctx, pose, t, equipped, lite);
+    } else {
+      drawChapterVfx3DBack(ctx, fighterId, pose, t, lite);
+    }
+
+    // Draw the crisp 256×256 Blender sprite anchored at feet (0, 0)
+    ctx.save();
+    if (tilt) ctx.rotate(tilt);
+    if (ctx.imageSmoothingEnabled !== undefined) ctx.imageSmoothingEnabled = true;
+    try { ctx.imageSmoothingQuality = 'high'; } catch (_) {}
+    ctx.drawImage(img, -sz * SPRITE_ANCHOR_X, -sz * SPRITE_ANCHOR_Y, sz, sz);
+    ctx.restore();
+
+    // Front cosmetics / chapter VFX
+    if (fighterId === 'player') {
+      drawPlayerCosmetics3DFront(ctx, pose, t, equipped, lite);
+    } else {
+      drawChapterVfx3DFront(ctx, fighterId, pose, t, lite);
+    }
+
+    ctx.restore();
+    return true;
+  }
+
+  /* =========================================================================
    * Main Arena Mount Controller
    * ========================================================================= */
 
@@ -974,6 +1601,7 @@
       style: 0,
       windup: 0,
       lite: prefersReduced,
+      renderMode: globalRenderMode,
       anim: null,          // { type, startMs, durMs, opponentId, onDone, doneCalled, hitstopDone }
       popups: [],          // { text, tone, x, y, startMs, durMs }
       sparks: [],          // { x, y, vx, vy, color, life, maxLife }
@@ -985,10 +1613,15 @@
       destroyed: false
     };
 
+    function wants3D() {
+      return state.renderMode === '3d' && !state.lite && !isBodyLite();
+    }
+
     // Build DOM Shell (Crisp HUD overlay + High-DPI Canvas)
     containerEl.innerHTML = '';
     var stageEl = document.createElement('div');
     stageEl.className = 'arena-stage';
+    stageEl.setAttribute('data-render-mode', wants3D() ? '3d' : '2d');
     stageEl.innerHTML =
       '<div class="arena-hud">' +
         '<div class="arena-hud-side arena-hud-player">' +
@@ -1004,7 +1637,7 @@
           '<div class="arena-hp-track"><div class="arena-hp-fill arena-hp-o" data-role="o-hp-bar" style="width:100%"></div></div>' +
         '</div>' +
       '</div>' +
-      '<canvas class="arena-canvas" width="460" height="196" aria-label="2D Calculus Fight Arena"></canvas>' +
+      '<canvas class="arena-canvas" width="460" height="196" aria-label="Calculus Fight Arena"></canvas>' +
       '<div class="arena-banner" data-role="banner" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap"></div>';
 
     containerEl.appendChild(stageEl);
@@ -1066,6 +1699,7 @@
         comboTxt.classList.toggle('is-hot', state.combo >= 3);
       }
       stageEl.setAttribute('data-opp', state.opponentId);
+      stageEl.setAttribute('data-render-mode', wants3D() ? '3d' : '2d');
     }
 
     function spawnSparks(x, y, color, count) {
@@ -1102,23 +1736,47 @@
       var floorY = cssH - 18;
       var ringSpan = oBaseX - pBaseX;
 
-      var pPose = { x: pBaseX, y: floorY, sx: 1, sy: 1, lean: 0, bob: Math.sin(t * 5.2) * 2.5, punchExt: 0, guardUp: 1, victory: 0, velX: 0, afterimages: [] };
-      var oPose = { x: oBaseX, y: floorY, sx: 1, sy: 1, lean: 0, bob: Math.sin(t * 4.4 + 1.2) * 2.2, punchExt: 0, windup: state.windup, velX: 0, afterimages: [] };
+      var pBreath = Math.sin(t * 4.8);
+      var oBreath = Math.sin(t * 4.2 + 1.2);
+      var pPose = {
+        x: pBaseX, y: floorY, y3d: floorY,
+        sx: 1 - pBreath * 0.012, sy: 1 + pBreath * 0.022,
+        lean: 0, tilt3d: 0, bob: Math.sin(t * 5.2) * 2.5,
+        punchExt: 0, guardUp: 1, victory: 0, velX: 0,
+        spritePose: 'idle', afterimages: []
+      };
+      var oPose = {
+        x: oBaseX, y: floorY, y3d: floorY,
+        sx: 1 - oBreath * 0.012, sy: 1 + oBreath * 0.022,
+        lean: 0, tilt3d: 0, bob: Math.sin(t * 4.4 + 1.2) * 2.2,
+        punchExt: 0, windup: state.windup, velX: 0,
+        spritePose: 'idle', afterimages: []
+      };
 
       // Held KO or Victory states
       if (state.koSide === 'opp') {
         oPose.lean = -1.35;
         oPose.y = floorY + 12;
+        oPose.y3d = floorY + 2;
         oPose.x = oBaseX + 26;
         oPose.bob = 0;
+        oPose.sx = 1; oPose.sy = 1;
+        oPose.spritePose = 'ko';
+        pPose.victory = 1;
+        pPose.spritePose = 'punch';
+        pPose.bob = Math.abs(Math.sin(t * 6.5)) * -6;
       } else if (state.koSide === 'player') {
         pPose.lean = -1.35;
         pPose.y = floorY + 12;
+        pPose.y3d = floorY + 2;
         pPose.x = pBaseX - 26;
         pPose.bob = 0;
+        pPose.sx = 1; pPose.sy = 1;
+        pPose.spritePose = 'ko';
       }
       if (state.victoryHeld) {
         pPose.victory = 1;
+        pPose.spritePose = 'punch';
         pPose.bob = Math.abs(Math.sin(t * 7)) * -8;
       }
 
@@ -1127,10 +1785,12 @@
         var w = clamp(state.windup, 0, 1);
         oPose.x = oBaseX + w * 22;
         oPose.lean = -w * 0.24;
+        oPose.tilt3d = w * 0.09;
         oPose.sx = 1 + w * 0.10;
         oPose.sy = 1 - w * 0.12;
         oPose.bob = Math.sin(t * (12 + w * 22)) * (1 + w * 2.5);
         oPose.windup = w;
+        oPose.spritePose = 'windup';
       }
 
       var anim = state.anim;
@@ -1157,6 +1817,8 @@
           pPose.sx = 1 + a * 0.12;
           pPose.sy = 1 - a * 0.16;
           pPose.lean = -a * 0.18;
+          pPose.tilt3d = -a * 0.08;
+          pPose.spritePose = 'windup';
         } else if (u < 0.56) {
           // Explosive lunge across the ring + stretch!
           var l = easeOutCubic((u - 0.20) / 0.36);
@@ -1164,13 +1826,15 @@
           pPose.sx = 1 + (1 - l) * 0.18;
           pPose.sy = 1 - (1 - l) * 0.08;
           pPose.lean = 0.22 * l;
+          pPose.tilt3d = 0.10 * l;
           pPose.punchExt = clamp((u - 0.24) / 0.22, 0, 1);
           pPose.velX = 120;
+          pPose.spritePose = 'punch';
           // Motion afterimages
           if (!state.lite) {
             pPose.afterimages = [
-              { x: lerp(pBaseX, pPose.x, 0.35), y: floorY, alpha: 0.18 },
-              { x: lerp(pBaseX, pPose.x, 0.68), y: floorY, alpha: 0.30 }
+              { x: lerp(pBaseX, pPose.x, 0.35), y: floorY, alpha: 0.20 },
+              { x: lerp(pBaseX, pPose.x, 0.68), y: floorY, alpha: 0.34 }
             ];
           }
           // Opponent impact recoil
@@ -1178,8 +1842,10 @@
             var r = clamp((u - 0.42) / 0.18, 0, 1);
             oPose.x = oBaseX + r * 32;
             oPose.lean = -r * 0.42;
+            oPose.tilt3d = r * 0.12;
             oPose.sx = 1 - r * 0.14;
             oPose.sy = 1 + r * 0.12;
+            oPose.spritePose = 'hit';
             if (!anim.impactFired) {
               anim.impactFired = true;
               state.shakeMs = 150;
@@ -1194,8 +1860,12 @@
           pPose.x = lerp(oBaseX - 42, pBaseX, s);
           pPose.punchExt = Math.max(0, 1 - (u - 0.56) * 4);
           pPose.lean = lerp(0.22, 0, s);
+          pPose.tilt3d = lerp(0.10, 0, s);
+          pPose.spritePose = u < 0.72 ? 'punch' : 'idle';
           oPose.x = lerp(oBaseX + 32, oBaseX, easeOutCubic((u - 0.56) / 0.44));
           oPose.lean = lerp(-0.42, 0, easeOutCubic((u - 0.56) / 0.44));
+          oPose.tilt3d = lerp(0.12, 0, easeOutCubic((u - 0.56) / 0.44));
+          oPose.spritePose = u < 0.78 ? 'hit' : 'idle';
         }
       } else if (type === 'dodge') {
         // Opponent lunges with chapter signature AND Player performs deep athletic slip + afterimages!
@@ -1203,36 +1873,47 @@
           var da = u / 0.22;
           oPose.x = oBaseX + da * 22;
           oPose.windup = 0.7 + da * 0.3;
+          oPose.spritePose = 'windup';
           pPose.sx = 1 + da * 0.08;
           pPose.sy = 1 - da * 0.10;
+          pPose.spritePose = u > 0.14 ? 'dodge' : 'idle';
         } else if (u < 0.62) {
           var dl = easeOutCubic((u - 0.22) / 0.40);
           oPose.x = lerp(oBaseX + 22, pBaseX + 32, dl);
           oPose.punchExt = clamp((u - 0.26) / 0.24, 0, 1);
           oPose.lean = 0.22 * dl;
+          oPose.tilt3d = -0.10 * dl;
+          oPose.spritePose = 'punch';
           if (state.opponentId === 'optim') {
             // Max climbs parabolic peak then drops!
             oPose.y = floorY - Math.sin(dl * Math.PI) * 52;
+            oPose.y3d = oPose.y;
           }
           // Player deep slip back & down!
           var slip = Math.sin(clamp((u - 0.20) / 0.44, 0, 1) * Math.PI);
           pPose.x = pBaseX - slip * 44;
           pPose.y = floorY + slip * 8;
+          pPose.y3d = floorY + slip * 4;
           pPose.lean = -slip * 0.52;
-          pPose.sy = 1 - slip * 0.18;
-          pPose.sx = 1 + slip * 0.14;
+          pPose.tilt3d = -slip * 0.10;
+          pPose.sy = 1 - slip * 0.14;
+          pPose.sx = 1 + slip * 0.12;
+          pPose.spritePose = 'dodge';
           if (!state.lite) {
             pPose.afterimages = [
-              { x: pBaseX - slip * 12, y: floorY, alpha: 0.26 },
-              { x: pBaseX - slip * 26, y: floorY + 4, alpha: 0.18 }
+              { x: pBaseX - slip * 12, y: floorY, alpha: 0.28 },
+              { x: pBaseX - slip * 26, y: floorY + 3, alpha: 0.18 }
             ];
           }
         } else {
           var ds = easeOutCubic((u - 0.62) / 0.38);
           oPose.x = lerp(pBaseX + 32, oBaseX, ds);
           oPose.punchExt = Math.max(0, 1 - ds * 3);
+          oPose.spritePose = u < 0.72 ? 'punch' : 'idle';
           pPose.x = lerp(pBaseX - 18, pBaseX, ds);
           pPose.lean = lerp(-0.18, 0, ds);
+          pPose.tilt3d = lerp(-0.06, 0, ds);
+          pPose.spritePose = u < 0.72 ? 'dodge' : 'idle';
         }
       } else if (type === 'punch' || type === 'hit') {
         // Opponent chapter signature lands on Player -> heavy recoil + ring shake!
@@ -1242,29 +1923,40 @@
           oPose.windup = 1;
           oPose.sy = 1 - pa * 0.14;
           oPose.sx = 1 + pa * 0.12;
-          if (state.opponentId === 'optim') oPose.y = floorY - pa * 46;
+          oPose.tilt3d = pa * 0.08;
+          oPose.spritePose = 'windup';
+          if (state.opponentId === 'optim') {
+            oPose.y = floorY - pa * 46;
+            oPose.y3d = oPose.y;
+          }
         } else if (u < 0.58) {
           var pl = easeOutCubic((u - 0.22) / 0.36);
           oPose.x = lerp(oBaseX + 26, pBaseX + 38, pl);
           oPose.punchExt = clamp((u - 0.25) / 0.22, 0, 1);
           oPose.lean = 0.25 * pl;
+          oPose.tilt3d = -0.10 * pl;
+          oPose.spritePose = 'punch';
           if (state.opponentId === 'optim') {
             oPose.y = lerp(floorY - 46, floorY, easeInCubic(pl));
+            oPose.y3d = oPose.y;
           } else if (state.opponentId === 'chain') {
             oPose.y = floorY - Math.sin(pl * Math.PI) * 26;
+            oPose.y3d = oPose.y;
           }
           if (!state.lite) {
             oPose.afterimages = [
               { x: lerp(oBaseX, oPose.x, 0.4), y: oPose.y, alpha: 0.20 },
-              { x: lerp(oBaseX, oPose.x, 0.72), y: oPose.y, alpha: 0.30 }
+              { x: lerp(oBaseX, oPose.x, 0.72), y: oPose.y, alpha: 0.32 }
             ];
           }
           if (u >= 0.42) {
             var pr = clamp((u - 0.42) / 0.18, 0, 1);
             pPose.x = pBaseX - pr * 46;
             pPose.lean = -pr * 0.56;
-            pPose.sx = 1 - pr * 0.16;
-            pPose.sy = 1 + pr * 0.14;
+            pPose.tilt3d = -pr * 0.14;
+            pPose.sx = 1 - pr * 0.14;
+            pPose.sy = 1 + pr * 0.12;
+            pPose.spritePose = 'hit';
             if (!anim.impactFired) {
               anim.impactFired = true;
               state.shakeMs = 200;
@@ -1277,17 +1969,26 @@
           var ps = easeOutCubic((u - 0.58) / 0.42);
           oPose.x = lerp(pBaseX + 38, oBaseX, ps);
           oPose.punchExt = Math.max(0, 1 - ps * 3);
+          oPose.spritePose = u < 0.72 ? 'punch' : 'idle';
           pPose.x = lerp(pBaseX - 46, pBaseX, ps);
           pPose.lean = lerp(-0.56, 0, ps);
+          pPose.tilt3d = lerp(-0.14, 0, ps);
+          pPose.spritePose = u < 0.78 ? 'hit' : 'idle';
         }
       } else if (type === 'ko') {
         // Opponent knockdown & hold final frame!
         var ku = easeOutCubic(u);
         oPose.x = oBaseX + ku * 34;
         oPose.y = floorY - Math.sin(ku * Math.PI) * 32 + ku * 14;
+        oPose.y3d = floorY - Math.sin(ku * Math.PI) * 26 + ku * 2;
         oPose.lean = -ku * 1.38;
+        oPose.tilt3d = 0;
         oPose.bob = 0;
+        oPose.sx = 1; oPose.sy = 1;
+        oPose.spritePose = u < 0.24 ? 'hit' : 'ko';
         pPose.victory = clamp((u - 0.45) / 0.55, 0, 1);
+        pPose.spritePose = u < 0.30 || u > 0.55 ? 'punch' : 'idle';
+        if (u > 0.55) pPose.bob = -Math.abs(Math.sin((u - 0.55) * Math.PI * 3)) * 12;
         if (u >= 0.2 && !anim.impactFired) {
           anim.impactFired = true;
           state.shakeMs = 220;
@@ -1295,6 +1996,7 @@
         }
       } else if (type === 'victory') {
         pPose.victory = easeOutBack(clamp(u * 1.5, 0, 1));
+        pPose.spritePose = 'punch';
         pPose.bob = -Math.abs(Math.sin(u * Math.PI * 2)) * 18;
         if (!anim.impactFired) {
           anim.impactFired = true;
@@ -1429,15 +2131,20 @@
       var pPose = poses.pPose;
       var oPose = poses.oPose;
 
-      // Ground shadows
-      drawShadow(ctx, pPose.x, poses.floorY + 2, 26, 6, 0.45);
-      drawShadow(ctx, oPose.x, poses.floorY + 2, 29, 6.5, 0.45);
+      // Ground shadows (subtle pulse synced to breathing bob)
+      var pShadScale = clamp(1 - (pPose.bob || 0) * 0.015, 0.82, 1.12);
+      var oShadScale = clamp(1 - (oPose.bob || 0) * 0.015, 0.82, 1.12);
+      drawShadow(ctx, pPose.x, poses.floorY + 2, 27 * pShadScale, 6 * pShadScale, 0.45);
+      drawShadow(ctx, oPose.x, poses.floorY + 2, 30 * oShadScale, 6.5 * oShadScale, 0.45);
 
       // Windup telegraph arc
       drawWindupTelegraph(oPose, meta, t);
 
       // Scale fighters cleanly so both read crisp at 390px portrait and 520px desktop
       var figScale = clamp(cssH / 205, 0.80, 1.05);
+      var use3d = wants3D();
+      var pImg = use3d ? getReadySprite('player', pPose.spritePose) : null;
+      var oImg = use3d ? getReadySprite(state.opponentId, oPose.spritePose) : null;
 
       // Player afterimages
       for (var pi = 0; pi < pPose.afterimages.length; pi++) {
@@ -1446,7 +2153,11 @@
         ctx.globalAlpha = ai.alpha;
         ctx.translate(ai.x, ai.y);
         ctx.scale(figScale, figScale);
-        drawFighterById(ctx, 'player', { bob: 0, lean: pPose.lean, punchExt: pPose.punchExt }, t, state.equipped, true);
+        if (pImg) {
+          ctx.drawImage(pImg, -SPRITE_DRAW_SIZE * SPRITE_ANCHOR_X, -SPRITE_DRAW_SIZE * SPRITE_ANCHOR_Y, SPRITE_DRAW_SIZE, SPRITE_DRAW_SIZE);
+        } else {
+          drawFighterById(ctx, 'player', { bob: 0, lean: pPose.lean, punchExt: pPose.punchExt }, t, state.equipped, true);
+        }
         ctx.restore();
       }
 
@@ -1456,23 +2167,40 @@
         ctx.save();
         ctx.globalAlpha = oai.alpha;
         ctx.translate(oai.x, oai.y);
-        ctx.scale(-figScale, figScale);
-        drawFighterById(ctx, state.opponentId, { bob: 0, lean: oPose.lean, punchExt: oPose.punchExt }, t, null, true);
+        if (oImg) {
+          ctx.scale(figScale, figScale);
+          ctx.drawImage(oImg, -SPRITE_DRAW_SIZE * SPRITE_ANCHOR_X, -SPRITE_DRAW_SIZE * SPRITE_ANCHOR_Y, SPRITE_DRAW_SIZE, SPRITE_DRAW_SIZE);
+        } else {
+          ctx.scale(-figScale, figScale);
+          drawFighterById(ctx, state.opponentId, { bob: 0, lean: oPose.lean, punchExt: oPose.punchExt }, t, null, true);
+        }
         ctx.restore();
       }
 
-      // Draw Opponent (flipped horizontally to face Player on left)
+      // Draw Opponent (3D sprites already face left; 2D vectors flip horizontally)
       ctx.save();
-      ctx.translate(oPose.x, oPose.y);
-      ctx.scale(-figScale * oPose.sx, figScale * oPose.sy);
-      drawFighterById(ctx, state.opponentId, oPose, t, null, state.lite);
+      if (oImg) {
+        ctx.translate(oPose.x, oPose.y3d != null ? oPose.y3d : oPose.y);
+        ctx.scale(figScale * oPose.sx, figScale * oPose.sy);
+        drawFighter3D(ctx, state.opponentId, oPose, t, null, state.lite, oImg);
+      } else {
+        ctx.translate(oPose.x, oPose.y);
+        ctx.scale(-figScale * oPose.sx, figScale * oPose.sy);
+        drawFighterById(ctx, state.opponentId, oPose, t, null, state.lite);
+      }
       ctx.restore();
 
       // Draw Player (facing right)
       ctx.save();
-      ctx.translate(pPose.x, pPose.y);
-      ctx.scale(figScale * pPose.sx, figScale * pPose.sy);
-      drawFighterById(ctx, 'player', pPose, t, state.equipped, state.lite);
+      if (pImg) {
+        ctx.translate(pPose.x, pPose.y3d != null ? pPose.y3d : pPose.y);
+        ctx.scale(figScale * pPose.sx, figScale * pPose.sy);
+        drawFighter3D(ctx, 'player', pPose, t, state.equipped, state.lite, pImg);
+      } else {
+        ctx.translate(pPose.x, pPose.y);
+        ctx.scale(figScale * pPose.sx, figScale * pPose.sy);
+        drawFighterById(ctx, 'player', pPose, t, state.equipped, state.lite);
+      }
       ctx.restore();
 
       // Impact Flash overlay
@@ -1510,7 +2238,7 @@
           continue;
         }
         var px = cssW * pop.xFrac;
-        var py = cssH * 0.44 - easeOutCubic(pu) * 34;
+        var py = Math.max(56, cssH * 0.50 - easeOutCubic(pu) * 26);
         ctx.save();
         ctx.globalAlpha = pu > 0.72 ? (1 - (pu - 0.72) / 0.28) : 1;
         ctx.font = '800 15px system-ui, -apple-system, sans-serif';
@@ -1531,8 +2259,19 @@
     }
 
     function onResize() { resizeCanvas(); }
+    function onGlobalModeChange(nextMode) {
+      if (state.destroyed) return;
+      state.renderMode = normalizeRenderMode(nextMode);
+      if (state.renderMode === '3d') preloadMatchup(state.opponentId);
+      stageEl.setAttribute('data-render-mode', wants3D() ? '3d' : '2d');
+    }
+    modeListeners.push(onGlobalModeChange);
+
     resizeCanvas();
     updateHud();
+    if (state.renderMode === '3d') {
+      preloadMatchup(state.opponentId);
+    }
     if (typeof root.addEventListener === 'function') {
       root.addEventListener('resize', onResize);
     }
@@ -1549,6 +2288,7 @@
             state.victoryHeld = false;
           }
           state.opponentId = opts.opponentId;
+          if (state.renderMode === '3d') preloadMatchup(state.opponentId);
         }
         if ('equipped' in opts) state.equipped = resolveEquipped(opts.equipped);
         if (opts.playerHpPct != null) state.playerHpPct = opts.playerHpPct;
@@ -1562,10 +2302,23 @@
         state.windup = clamp(Number(fraction0to1) || 0, 0, 1);
       },
 
+      setRenderMode: function (mode) {
+        var next = normalizeRenderMode(mode);
+        state.renderMode = next;
+        if (next === '3d') preloadMatchup(state.opponentId);
+        stageEl.setAttribute('data-render-mode', wants3D() ? '3d' : '2d');
+        return next;
+      },
+
+      getRenderMode: function () {
+        return state.renderMode;
+      },
+
       play: function (animType, opts) {
         opts = opts || {};
         if (opts.opponentId) {
           state.opponentId = opts.opponentId;
+          if (state.renderMode === '3d') preloadMatchup(state.opponentId);
           updateHud();
         }
         // Interrupt any active animation cleanly
@@ -1652,11 +2405,14 @@
       setLite: function (bool) {
         state.lite = !!bool;
         stageEl.classList.toggle('is-lite', state.lite);
+        stageEl.setAttribute('data-render-mode', wants3D() ? '3d' : '2d');
         resizeCanvas();
       },
 
       destroy: function () {
         state.destroyed = true;
+        var idx = modeListeners.indexOf(onGlobalModeChange);
+        if (idx >= 0) modeListeners.splice(idx, 1);
         if (rafId && typeof root.cancelAnimationFrame === 'function') {
           root.cancelAnimationFrame(rafId);
         }
@@ -1672,69 +2428,203 @@
   }
 
   /* =========================================================================
-   * Locker / Roster Live Fighter Preview Renderer
+   * Locker / Roster Live Fighter Preview Renderer (3D Spotlight Pedestal + 2D)
+   * Supports BOTH:
+   *   renderFighterPreview(containerEl, { fighterId, equipped, lite, mode, width, height })
+   *   renderFighterPreview(canvasEl, fighterId, equipped, opts)
    * ========================================================================= */
-  function renderFighterPreview(containerEl, opts) {
-    if (!containerEl) return null;
-    opts = opts || {};
-    var fighterId = opts.fighterId || 'player';
-    var equipped = resolveEquipped(opts.equipped);
-    var lite = !!opts.lite;
+  function drawSpotlightPedestal(ctx, cx, floorY, pal, t, lite) {
+    ctx.save();
+    // Subtle volumetric upward spotlight cone
+    if (!lite) {
+      var sweep = Math.sin(t * 1.4) * 10;
+      var cone = ctx.createLinearGradient(cx + sweep, 0, cx, floorY + 6);
+      cone.addColorStop(0, 'rgba(255,255,255,0)');
+      cone.addColorStop(0.6, pal.glow);
+      cone.addColorStop(1, 'rgba(255,255,255,0.06)');
+      ctx.fillStyle = cone;
+      ctx.beginPath();
+      ctx.moveTo(cx - 28 + sweep, 0);
+      ctx.lineTo(cx + 28 + sweep, 0);
+      ctx.lineTo(cx + 58, floorY + 6);
+      ctx.lineTo(cx - 58, floorY + 6);
+      ctx.closePath();
+      ctx.fill();
+    }
 
-    containerEl.innerHTML = '';
-    var canvas = document.createElement('canvas');
-    canvas.className = 'preview-canvas';
-    var w = opts.width || 220;
-    var h = opts.height || 160;
+    // Metallic pedestal base ellipse
+    var pedGrad = ctx.createRadialGradient(cx, floorY, 4, cx, floorY, 52);
+    pedGrad.addColorStop(0, 'rgba(56,189,248,0.28)');
+    pedGrad.addColorStop(0.65, 'rgba(30,41,59,0.72)');
+    pedGrad.addColorStop(1, 'rgba(15,23,42,0)');
+    ctx.fillStyle = pedGrad;
+    ctx.beginPath();
+    ctx.ellipse(cx, floorY, 52, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rotating glowing pedestal ring segments
+    var rot = lite ? 0.4 : (t * 1.6);
+    ctx.strokeStyle = pal.color || '#38bdf8';
+    ctx.lineWidth = 2;
+    for (var s = 0; s < 3; s++) {
+      var a0 = rot + s * ((Math.PI * 2) / 3);
+      ctx.globalAlpha = 0.72;
+      ctx.beginPath();
+      ctx.ellipse(cx, floorY, 44, 10, 0, a0, a0 + 1.25);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 0.35;
+    ctx.strokeStyle = pal.accent || '#f8fafc';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(cx, floorY, 32, 7.2, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function renderFighterPreview(targetEl, arg2, arg3, arg4) {
+    if (!targetEl) return null;
+
+    var opts, fighterId, equipped;
+    if (typeof arg2 === 'string') {
+      fighterId = arg2 || 'player';
+      equipped = resolveEquipped(arg3);
+      opts = arg4 || {};
+    } else {
+      opts = arg2 || {};
+      fighterId = opts.fighterId || 'player';
+      equipped = resolveEquipped(opts.equipped);
+    }
+
+    var lite = !!opts.lite;
+    var explicitMode = (opts.mode === '2d' || opts.mode === '3d') ? opts.mode : null;
+    var renderMode = explicitMode || globalRenderMode;
+
+    var isCanvasEl = (targetEl.tagName && String(targetEl.tagName).toUpperCase() === 'CANVAS');
+    var canvas;
+    var w = opts.width || (isCanvasEl ? (targetEl.clientWidth || targetEl.width || 220) : 220);
+    var h = opts.height || (isCanvasEl ? (targetEl.clientHeight || targetEl.height || 160) : 160);
     var dpr = lite ? 1 : Math.min(2, (root.devicePixelRatio || 1));
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
+
+    if (isCanvasEl) {
+      canvas = targetEl;
+    } else {
+      targetEl.innerHTML = '';
+      canvas = document.createElement('canvas');
+      canvas.className = 'preview-canvas';
+      targetEl.appendChild(canvas);
+    }
+
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
     canvas.style.width = w + 'px';
     canvas.style.height = h + 'px';
-    containerEl.appendChild(canvas);
 
     var ctx = null;
     try { ctx = canvas.getContext('2d'); } catch (_) { ctx = null; }
-    if (!ctx) return { update: function () {}, destroy: function () {} };
+    if (!ctx) {
+      return {
+        update: function () {},
+        setRenderMode: function (m) { renderMode = normalizeRenderMode(m); return renderMode; },
+        getRenderMode: function () { return renderMode; },
+        destroy: function () {}
+      };
+    }
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     var stopped = false;
     var rafId = null;
+    var lastNowMs = 0;
+
+    function wantsPreview3D() {
+      if (isBodyLite()) return false;
+      return renderMode === '3d';
+    }
+
+    function onSpriteReady() {
+      if (!stopped && (lite || !rafId)) draw(lastNowMs);
+    }
 
     function draw(nowMs) {
       if (stopped) return;
-      var t = (nowMs || 0) * 0.001;
+      lastNowMs = nowMs || 0;
+      var t = lastNowMs * 0.001;
       var pal = FIGHTER_PALETTES[fighterId] || FIGHTER_PALETTES.player;
       ctx.clearRect(0, 0, w, h);
 
-      var bg = ctx.createRadialGradient(w * 0.5, h * 0.55, 8, w * 0.5, h * 0.55, w * 0.55);
+      var bg = ctx.createRadialGradient(w * 0.5, h * 0.52, 8, w * 0.5, h * 0.52, w * 0.56);
       bg.addColorStop(0, pal.glow);
       bg.addColorStop(1, 'rgba(15,23,42,0)');
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
-      drawShadow(ctx, w * 0.5, h - 18, 34, 7, 0.45);
-      ctx.save();
-      ctx.translate(w * 0.5, h - 20);
-      var sc = clamp(h / 135, 0.85, 1.25);
-      ctx.scale(sc, sc);
-      drawFighterById(ctx, fighterId, { bob: Math.sin(t * 4.8) * 2.4, lean: 0, punchExt: 0, guardUp: 1 }, t, equipped, lite);
-      ctx.restore();
+      var use3d = wantsPreview3D();
+      var img = use3d ? getReadySprite(fighterId, 'idle', onSpriteReady) : null;
+      var floorY = h - 20;
+
+      if (img) {
+        drawSpotlightPedestal(ctx, w * 0.5, floorY + 2, pal, t, lite);
+        drawShadow(ctx, w * 0.5, floorY + 2, 32, 7, 0.45);
+        var breath = lite ? 0 : Math.sin(t * 4.6);
+        var bob = lite ? 0 : Math.sin(t * 4.8) * 2.2;
+        var sc = clamp((h - 14) / 146, 0.82, 1.32);
+        ctx.save();
+        ctx.translate(w * 0.5, floorY);
+        ctx.scale(sc * (1 - breath * 0.012), sc * (1 + breath * 0.022));
+        drawFighter3D(ctx, fighterId, { bob: bob, spritePose: 'idle', punchExt: 0, windup: 0, tilt3d: 0 }, t, equipped, lite, img);
+        ctx.restore();
+      } else {
+        drawShadow(ctx, w * 0.5, h - 18, 34, 7, 0.45);
+        ctx.save();
+        ctx.translate(w * 0.5, h - 20);
+        var sc2 = clamp(h / 135, 0.85, 1.25);
+        ctx.scale(sc2, sc2);
+        drawFighterById(ctx, fighterId, { bob: lite ? 0 : Math.sin(t * 4.8) * 2.4, lean: 0, punchExt: 0, guardUp: 1 }, t, equipped, lite);
+        ctx.restore();
+      }
 
       if (!lite && typeof root.requestAnimationFrame === 'function') {
         rafId = root.requestAnimationFrame(draw);
       }
     }
 
+    function onGlobalModeChange(nextMode) {
+      if (stopped || explicitMode) return;
+      renderMode = normalizeRenderMode(nextMode);
+      if (renderMode === '3d') loadSprite(fighterId, 'idle', onSpriteReady);
+      if (lite) draw(lastNowMs);
+    }
+    modeListeners.push(onGlobalModeChange);
+
     draw(0);
+
     return {
       update: function (nextOpts) {
+        nextOpts = nextOpts || {};
         if (nextOpts.fighterId) fighterId = nextOpts.fighterId;
         if ('equipped' in nextOpts) equipped = resolveEquipped(nextOpts.equipped);
-        if (lite) draw(0);
+        if (nextOpts.mode === '2d' || nextOpts.mode === '3d') {
+          explicitMode = nextOpts.mode;
+          renderMode = nextOpts.mode;
+        }
+        if (wantsPreview3D()) loadSprite(fighterId, 'idle', onSpriteReady);
+        if (lite) draw(lastNowMs);
+      },
+      setRenderMode: function (mode) {
+        var next = normalizeRenderMode(mode);
+        explicitMode = null;
+        renderMode = next;
+        if (next === '3d') loadSprite(fighterId, 'idle', onSpriteReady);
+        if (lite) draw(lastNowMs);
+        return next;
+      },
+      getRenderMode: function () {
+        return renderMode;
       },
       destroy: function () {
         stopped = true;
+        var idx = modeListeners.indexOf(onGlobalModeChange);
+        if (idx >= 0) modeListeners.splice(idx, 1);
         if (rafId && typeof root.cancelAnimationFrame === 'function') {
           root.cancelAnimationFrame(rafId);
         }
@@ -1745,6 +2635,11 @@
   var api = {
     ANIM_MAX_MS: ANIM_MAX_MS,
     FIGHTER_PALETTES: FIGHTER_PALETTES,
+    SPRITE_POSES: SPRITE_POSES,
+    setRenderMode: setGlobalRenderMode,
+    getRenderMode: getGlobalRenderMode,
+    preloadFighter: preloadFighter,
+    preloadMatchup: preloadMatchup,
     mount: mount,
     renderFighterPreview: renderFighterPreview
   };

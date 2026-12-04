@@ -7,7 +7,7 @@ Works directly on **GitHub Pages** and **`file://`** with zero build step and st
 ## Core Modes & Features
 
 1. **🥊 Fight Arena (`#app`)**
-   - **2D Articulated Fight Stage (`js/arena-renderer.js`):** 9 completely distinct fighter silhouettes & props (Player with live visibly-rendered equipped gear + 7 chapter bosses + The Survey), chapter-tied signature moves with anticipation, ring translation, squash/stretch, impact sparks, brief hitstop, and a hard `<= 900ms` animation cap (`ANIM_MAX_MS = 900`).
+   - **3D Studio-Lit Fight Stage + 2D Toggle (`js/arena-renderer.js`, `assets/fight-3d/`):** Ships live in **3D by default** with 54 offline Blender 5.3 studio-lit fighter pose sprites (9 fighters × 6 poses, 872.7 KB total) plus a 1-tap **`3D / 2D`** toggle to the articulated 2D Canvas engine and automatic `.lite` low-battery / `prefers-reduced-motion` fallback. Includes live visibly-rendered equipped Player cosmetics, chapter-tied signature moves with anticipation, ring translation, squash/stretch, impact sparks, brief hitstop, and a hard `<= 900ms` animation cap (`ANIM_MAX_MS = 900`).
    - **Recall Wind-up vs Charge-up:** Fast Recall steps run a 5–9s telegraph wind-up; computation steps are untimed. Missing or timing out triggers a Hit (resets Combo/Style, reveals exact misconception/trap, logs to Mistake Notebook, switches step to untimed — **zero lives lost, zero XP lost**).
    - **Teacher-Style Worked Worksheet:** Live lined solution sheet builds as you solve each step (`shown` tag for revealed steps).
    - **Zero-Friction Phone & Mac Inputs (`js/input-widgets.js`):** Large 50px+ MC targets (`1–4`), custom 4×4 `.numpad` with `π` (`#pikey`) and `inputmode="none"`, interactive per-cell Sign Chart & Riemann Tables, interactive SVG Coordinate Plots (`points` & `regions`), and crisp SVG prompt graphs.
@@ -20,7 +20,12 @@ Works directly on **GitHub Pages** and **`file://`** with zero build step and st
    - All **191 Stewart 5e exercises (`2.2–5.4`)** filterable by section/topic plus **Exam & Quiz Mistake-Pattern Drills** ranked by weakness.
 
 4. **📱 Scroll Learning Feed (`#feed-panel`)**
-   - 7 original Worlds (zero licensed IP), 72+ code-verified micro-story calculus clips across all 17 topics, animated chapter scenes, Weak Spot weighting, free Skip + swipe-back, adaptive Easy Mode, and shared `m138game.v1` progress.
+   - **3D Blender Dioramas + 2D SVG Toggle (`js/feed-scenes.js`, `assets/feed-3d/`):** Ships live in **3D by default** with 61 offline Blender 5.3 assets (7 studio-lit World dioramas, 21 original cast characters × 2 poses `idle`/`react`, and 12 chapter calculus props; 625.0 KB total), 1-tap **`3D / 2D`** HUD toggle, and automatic `.lite` fallback.
+   - 7 original Worlds (zero licensed IP), 76 code-verified micro-story calculus clips across all 17 topics, Weak Spot weighting, free Skip + swipe-back, adaptive Easy Mode, and shared `m138game.v1` progress.
+
+## Offline 3D Asset Pipeline
+
+All 115 shipping 3D PNG assets (54 Fight + 61 Feed, 1,497.7 KB combined) are generated 100% offline with Blender 5.3 via `tools/blender-3d/build_3d_fighters.py`, `render_fight_sprites.py`, and `build_3d_feed.py` (keeping raw `.glb` binaries out of git). See [`docs/3D-ASSETS-EVALUATION.md`](docs/3D-ASSETS-EVALUATION.md).
 
 ## Running Locally
 

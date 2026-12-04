@@ -1,0 +1,750 @@
+{
+  "pipeline": "math138-feed-3d-blender",
+  "blender_version": "5.3.0",
+  "assets_dir": "/Volumes/Dev/code/agy-math-138-game/assets/feed-3d",
+  "glb_dir": "/Volumes/Dev/tmp/agy-math138-3d/feed-glb",
+  "contact_sheet": "/Volumes/Dev/tmp/agy-math138-3d/feed-3d-contact-sheet.png",
+  "counts": {
+    "worlds": 7,
+    "characters_sprites": 42,
+    "characters_unique": 21,
+    "props": 12,
+    "total_pngs": 61,
+    "glbs": 7
+  },
+  "totals": {
+    "png_bytes": 639973,
+    "png_kb": 625.0,
+    "glb_bytes": 124792,
+    "glb_kb": 121.9
+  },
+  "budgets": {
+    "max_world_kb": 60,
+    "max_char_kb": 25,
+    "max_prop_kb": 30,
+    "max_glb_kb": 100,
+    "max_glb_tris": 600,
+    "max_total_png_mb": 2.0
+  },
+  "build_seconds": 17.93,
+  "worlds": [
+    {
+      "id": "neon",
+      "name": "Neon Rooftops",
+      "file": "world_neon.png",
+      "width": 480,
+      "height": 300,
+      "bytes": 43173,
+      "kb": 42.2
+    },
+    {
+      "id": "ink",
+      "name": "Ink Dojo",
+      "file": "world_ink.png",
+      "width": 480,
+      "height": 300,
+      "bytes": 46843,
+      "kb": 45.7
+    },
+    {
+      "id": "reef",
+      "name": "Glow Reef Station",
+      "file": "world_reef.png",
+      "width": 480,
+      "height": 300,
+      "bytes": 45409,
+      "kb": 44.3
+    },
+    {
+      "id": "pixel",
+      "name": "Quill Kingdom",
+      "file": "world_pixel.png",
+      "width": 480,
+      "height": 300,
+      "bytes": 46096,
+      "kb": 45.0
+    },
+    {
+      "id": "mesa",
+      "name": "Dust Mesa",
+      "file": "world_mesa.png",
+      "width": 480,
+      "height": 300,
+      "bytes": 38360,
+      "kb": 37.5
+    },
+    {
+      "id": "orbit",
+      "name": "Orbit 9",
+      "file": "world_orbit.png",
+      "width": 480,
+      "height": 300,
+      "bytes": 50521,
+      "kb": 49.3
+    },
+    {
+      "id": "fruit",
+      "name": "Fruit Court",
+      "file": "world_fruit.png",
+      "width": 480,
+      "height": 300,
+      "bytes": 48148,
+      "kb": 47.0
+    }
+  ],
+  "characters": [
+    {
+      "world": "neon",
+      "role": "hero",
+      "id": "juno",
+      "name": "Juno Vale",
+      "pose": "idle",
+      "file": "char_neon_hero_idle.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 5181,
+      "kb": 5.1
+    },
+    {
+      "world": "neon",
+      "role": "hero",
+      "id": "juno",
+      "name": "Juno Vale",
+      "pose": "react",
+      "file": "char_neon_hero_react.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 5421,
+      "kb": 5.3
+    },
+    {
+      "world": "neon",
+      "role": "ally",
+      "id": "byte",
+      "name": "Byte",
+      "pose": "idle",
+      "file": "char_neon_ally_idle.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 5003,
+      "kb": 4.9
+    },
+    {
+      "world": "neon",
+      "role": "ally",
+      "id": "byte",
+      "name": "Byte",
+      "pose": "react",
+      "file": "char_neon_ally_react.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 5161,
+      "kb": 5.0
+    },
+    {
+      "world": "neon",
+      "role": "rival",
+      "id": "rex",
+      "name": "Static Rex",
+      "pose": "idle",
+      "file": "char_neon_rival_idle.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 6125,
+      "kb": 6.0
+    },
+    {
+      "world": "neon",
+      "role": "rival",
+      "id": "rex",
+      "name": "Static Rex",
+      "pose": "react",
+      "file": "char_neon_rival_react.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 5776,
+      "kb": 5.6
+    },
+    {
+      "world": "ink",
+      "role": "hero",
+      "id": "kaito",
+      "name": "Kaito",
+      "pose": "idle",
+      "file": "char_ink_hero_idle.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 6014,
+      "kb": 5.9
+    },
+    {
+      "world": "ink",
+      "role": "hero",
+      "id": "kaito",
+      "name": "Kaito",
+      "pose": "react",
+      "file": "char_ink_hero_react.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 6121,
+      "kb": 6.0
+    },
+    {
+      "world": "ink",
+      "role": "ally",
+      "id": "moku",
+      "name": "Sensei Moku",
+      "pose": "idle",
+      "file": "char_ink_ally_idle.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 6125,
+      "kb": 6.0
+    },
+    {
+      "world": "ink",
+      "role": "ally",
+      "id": "moku",
+      "name": "Sensei Moku",
+      "pose": "react",
+      "file": "char_ink_ally_react.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 6254,
+      "kb": 6.1
+    },
+    {
+      "world": "ink",
+      "role": "rival",
+      "id": "wolf",
+      "name": "Paper Wolf",
+      "pose": "idle",
+      "file": "char_ink_rival_idle.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 5508,
+      "kb": 5.4
+    },
+    {
+      "world": "ink",
+      "role": "rival",
+      "id": "wolf",
+      "name": "Paper Wolf",
+      "pose": "react",
+      "file": "char_ink_rival_react.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 5544,
+      "kb": 5.4
+    },
+    {
+      "world": "reef",
+      "role": "hero",
+      "id": "marisol",
+      "name": "Capt Marisol",
+      "pose": "idle",
+      "file": "char_reef_hero_idle.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 5944,
+      "kb": 5.8
+    },
+    {
+      "world": "reef",
+      "role": "hero",
+      "id": "marisol",
+      "name": "Capt Marisol",
+      "pose": "react",
+      "file": "char_reef_hero_react.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 5869,
+      "kb": 5.7
+    },
+    {
+      "world": "reef",
+      "role": "ally",
+      "id": "pip",
+      "name": "Pip Octobot",
+      "pose": "idle",
+      "file": "char_reef_ally_idle.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 6106,
+      "kb": 6.0
+    },
+    {
+      "world": "reef",
+      "role": "ally",
+      "id": "pip",
+      "name": "Pip Octobot",
+      "pose": "react",
+      "file": "char_reef_ally_react.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 5619,
+      "kb": 5.5
+    },
+    {
+      "world": "reef",
+      "role": "rival",
+      "id": "undertow",
+      "name": "The Undertow",
+      "pose": "idle",
+      "file": "char_reef_rival_idle.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 4580,
+      "kb": 4.5
+    },
+    {
+      "world": "reef",
+      "role": "rival",
+      "id": "undertow",
+      "name": "The Undertow",
+      "pose": "react",
+      "file": "char_reef_rival_react.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 4456,
+      "kb": 4.4
+    },
+    {
+      "world": "pixel",
+      "role": "hero",
+      "id": "bramble",
+      "name": "Sir Bramble",
+      "pose": "idle",
+      "file": "char_pixel_hero_idle.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 5678,
+      "kb": 5.5
+    },
+    {
+      "world": "pixel",
+      "role": "hero",
+      "id": "bramble",
+      "name": "Sir Bramble",
+      "pose": "react",
+      "file": "char_pixel_hero_react.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 5577,
+      "kb": 5.4
+    },
+    {
+      "world": "pixel",
+      "role": "ally",
+      "id": "wren",
+      "name": "Wren Archivist",
+      "pose": "idle",
+      "file": "char_pixel_ally_idle.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 5119,
+      "kb": 5.0
+    },
+    {
+      "world": "pixel",
+      "role": "ally",
+      "id": "wren",
+      "name": "Wren Archivist",
+      "pose": "react",
+      "file": "char_pixel_ally_react.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 5597,
+      "kb": 5.5
+    },
+    {
+      "world": "pixel",
+      "role": "rival",
+      "id": "moss",
+      "name": "Moss Dragon",
+      "pose": "idle",
+      "file": "char_pixel_rival_idle.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 6334,
+      "kb": 6.2
+    },
+    {
+      "world": "pixel",
+      "role": "rival",
+      "id": "moss",
+      "name": "Moss Dragon",
+      "pose": "react",
+      "file": "char_pixel_rival_react.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 5909,
+      "kb": 5.8
+    },
+    {
+      "world": "mesa",
+      "role": "hero",
+      "id": "cass",
+      "name": "Ranger Cass",
+      "pose": "idle",
+      "file": "char_mesa_hero_idle.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 5798,
+      "kb": 5.7
+    },
+    {
+      "world": "mesa",
+      "role": "hero",
+      "id": "cass",
+      "name": "Ranger Cass",
+      "pose": "react",
+      "file": "char_mesa_hero_react.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 5807,
+      "kb": 5.7
+    },
+    {
+      "world": "mesa",
+      "role": "ally",
+      "id": "tumble",
+      "name": "Tumble Mule",
+      "pose": "idle",
+      "file": "char_mesa_ally_idle.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 5837,
+      "kb": 5.7
+    },
+    {
+      "world": "mesa",
+      "role": "ally",
+      "id": "tumble",
+      "name": "Tumble Mule",
+      "pose": "react",
+      "file": "char_mesa_ally_react.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 5294,
+      "kb": 5.2
+    },
+    {
+      "world": "mesa",
+      "role": "rival",
+      "id": "rattler",
+      "name": "The Rattler",
+      "pose": "idle",
+      "file": "char_mesa_rival_idle.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 5096,
+      "kb": 5.0
+    },
+    {
+      "world": "mesa",
+      "role": "rival",
+      "id": "rattler",
+      "name": "The Rattler",
+      "pose": "react",
+      "file": "char_mesa_rival_react.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 4673,
+      "kb": 4.6
+    },
+    {
+      "world": "orbit",
+      "role": "hero",
+      "id": "nia",
+      "name": "Pilot Nia",
+      "pose": "idle",
+      "file": "char_orbit_hero_idle.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 5716,
+      "kb": 5.6
+    },
+    {
+      "world": "orbit",
+      "role": "hero",
+      "id": "nia",
+      "name": "Pilot Nia",
+      "pose": "react",
+      "file": "char_orbit_hero_react.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 5610,
+      "kb": 5.5
+    },
+    {
+      "world": "orbit",
+      "role": "ally",
+      "id": "lumen",
+      "name": "LUMEN",
+      "pose": "idle",
+      "file": "char_orbit_ally_idle.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 6179,
+      "kb": 6.0
+    },
+    {
+      "world": "orbit",
+      "role": "ally",
+      "id": "lumen",
+      "name": "LUMEN",
+      "pose": "react",
+      "file": "char_orbit_ally_react.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 6554,
+      "kb": 6.4
+    },
+    {
+      "world": "orbit",
+      "role": "rival",
+      "id": "drift",
+      "name": "The Drift",
+      "pose": "idle",
+      "file": "char_orbit_rival_idle.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 7732,
+      "kb": 7.6
+    },
+    {
+      "world": "orbit",
+      "role": "rival",
+      "id": "drift",
+      "name": "The Drift",
+      "pose": "react",
+      "file": "char_orbit_rival_react.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 6310,
+      "kb": 6.2
+    },
+    {
+      "world": "fruit",
+      "role": "hero",
+      "id": "lemmy",
+      "name": "Lemmy Lime",
+      "pose": "idle",
+      "file": "char_fruit_hero_idle.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 6276,
+      "kb": 6.1
+    },
+    {
+      "world": "fruit",
+      "role": "hero",
+      "id": "lemmy",
+      "name": "Lemmy Lime",
+      "pose": "react",
+      "file": "char_fruit_hero_react.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 5696,
+      "kb": 5.6
+    },
+    {
+      "world": "fruit",
+      "role": "ally",
+      "id": "plumm",
+      "name": "Judge Plumm",
+      "pose": "idle",
+      "file": "char_fruit_ally_idle.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 5893,
+      "kb": 5.8
+    },
+    {
+      "world": "fruit",
+      "role": "ally",
+      "id": "plumm",
+      "name": "Judge Plumm",
+      "pose": "react",
+      "file": "char_fruit_ally_react.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 4868,
+      "kb": 4.8
+    },
+    {
+      "world": "fruit",
+      "role": "rival",
+      "id": "durian",
+      "name": "Count Durian",
+      "pose": "idle",
+      "file": "char_fruit_rival_idle.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 6693,
+      "kb": 6.5
+    },
+    {
+      "world": "fruit",
+      "role": "rival",
+      "id": "durian",
+      "name": "Count Durian",
+      "pose": "react",
+      "file": "char_fruit_rival_react.png",
+      "width": 200,
+      "height": 200,
+      "bytes": 5896,
+      "kb": 5.8
+    }
+  ],
+  "props": [
+    {
+      "kind": "gears",
+      "file": "prop_gears.png",
+      "width": 220,
+      "height": 220,
+      "bytes": 8204,
+      "kb": 8.0
+    },
+    {
+      "kind": "twin",
+      "file": "prop_twin.png",
+      "width": 220,
+      "height": 220,
+      "bytes": 7358,
+      "kb": 7.2
+    },
+    {
+      "kind": "ladder",
+      "file": "prop_ladder.png",
+      "width": 220,
+      "height": 220,
+      "bytes": 7661,
+      "kb": 7.5
+    },
+    {
+      "kind": "tank",
+      "file": "prop_tank.png",
+      "width": 220,
+      "height": 220,
+      "bytes": 5739,
+      "kb": 5.6
+    },
+    {
+      "kind": "signs",
+      "file": "prop_signs.png",
+      "width": 220,
+      "height": 220,
+      "bytes": 5569,
+      "kb": 5.4
+    },
+    {
+      "kind": "climb",
+      "file": "prop_climb.png",
+      "width": 220,
+      "height": 220,
+      "bytes": 4588,
+      "kb": 4.5
+    },
+    {
+      "kind": "freeze",
+      "file": "prop_freeze.png",
+      "width": 220,
+      "height": 220,
+      "bytes": 6107,
+      "kb": 6.0
+    },
+    {
+      "kind": "squeeze",
+      "file": "prop_squeeze.png",
+      "width": 220,
+      "height": 220,
+      "bytes": 8799,
+      "kb": 8.6
+    },
+    {
+      "kind": "rects",
+      "file": "prop_rects.png",
+      "width": 220,
+      "height": 220,
+      "bytes": 8106,
+      "kb": 7.9
+    },
+    {
+      "kind": "slopes",
+      "file": "prop_slopes.png",
+      "width": 220,
+      "height": 220,
+      "bytes": 7531,
+      "kb": 7.4
+    },
+    {
+      "kind": "beam",
+      "file": "prop_beam.png",
+      "width": 220,
+      "height": 220,
+      "bytes": 5786,
+      "kb": 5.7
+    },
+    {
+      "kind": "drop",
+      "file": "prop_drop.png",
+      "width": 220,
+      "height": 220,
+      "bytes": 5026,
+      "kb": 4.9
+    }
+  ],
+  "glbs": [
+    {
+      "file": "hero_neon_juno.glb",
+      "bytes": 13596,
+      "kb": 13.3,
+      "tris": 184,
+      "gltf_magic_ok": true
+    },
+    {
+      "file": "hero_ink_kaito.glb",
+      "bytes": 20316,
+      "kb": 19.8,
+      "tris": 284,
+      "gltf_magic_ok": true
+    },
+    {
+      "file": "hero_reef_marisol.glb",
+      "bytes": 31116,
+      "kb": 30.4,
+      "tris": 468,
+      "gltf_magic_ok": true
+    },
+    {
+      "file": "hero_pixel_bramble.glb",
+      "bytes": 14592,
+      "kb": 14.2,
+      "tris": 180,
+      "gltf_magic_ok": true
+    },
+    {
+      "file": "prop_gears.glb",
+      "bytes": 23700,
+      "kb": 23.1,
+      "tris": 460,
+      "gltf_magic_ok": true
+    },
+    {
+      "file": "prop_climb.glb",
+      "bytes": 7408,
+      "kb": 7.2,
+      "tris": 64,
+      "gltf_magic_ok": true
+    },
+    {
+      "file": "prop_rects.glb",
+      "bytes": 14064,
+      "kb": 13.7,
+      "tris": 204,
+      "gltf_magic_ok": true
+    }
+  ]
+}

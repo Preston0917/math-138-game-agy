@@ -464,12 +464,309 @@
       el('g', { class: 'prop-body' }, META[kind](clip, P, n)));
   }
 
+  var ASSET_3D_BASE = 'assets/feed-3d/';
+  var VALID_WORLDS = { neon: 1, ink: 1, reef: 1, pixel: 1, mesa: 1, orbit: 1, fruit: 1 };
+  var PROP_PAYOFF_TAG = {
+    gears: 'outer′ · inner′',
+    twin: 'u′v ± uv′',
+    ladder: 'dx/dt · dy/dt',
+    tank: 'dV/dt → dh/dt',
+    signs: 'f′ sign flip!',
+    climb: 'f′ = 0 peak!',
+    freeze: '0/0 → f′/g′!',
+    squeeze: 'LOCKED: L',
+    rects: '∫ AREA',
+    slopes: 'F(x) + C',
+    beam: 'TANGENT LOCKED',
+    drop: 'v(t) = s′(t)'
+  };
+
+  function safeWorldId(worldId) {
+    return VALID_WORLDS[worldId] ? worldId : 'orbit';
+  }
+
+  function safePropKind(kind) {
+    return META[kind] ? kind : 'squeeze';
+  }
+
+  function world3DSrc(worldId) {
+    return ASSET_3D_BASE + 'world_' + safeWorldId(worldId) + '.png';
+  }
+
+  function char3DSrc(worldId, role, pose) {
+    var r = (role === 'ally' || role === 'rival') ? role : 'hero';
+    var p = pose === 'react' ? 'react' : 'idle';
+    return ASSET_3D_BASE + 'char_' + safeWorldId(worldId) + '_' + r + '_' + p + '.png';
+  }
+
+  function prop3DSrc(kind) {
+    return ASSET_3D_BASE + 'prop_' + safePropKind(kind) + '.png';
+  }
+
+  function getWorldsMod() {
+    return (root && root.M138Worlds) || (typeof require === 'function' ? (function () { try { return require('./worlds.js'); } catch (e) { return null; } })() : null);
+  }
+
+  function resolveCast(clip) {
+    var wId = safeWorldId(clip && clip.world);
+    var cast = (clip && Array.isArray(clip.cast) && clip.cast.length) ? clip.cast : [];
+    if (!cast.length) {
+      var W = getWorldsMod();
+      var wObj = W && W.worldById ? W.worldById(wId) : null;
+      if (wObj && Array.isArray(wObj.cast)) cast = wObj.cast;
+    }
+    var hero = cast.filter(function (c) { return c.role === 'hero'; })[0] || cast[0] || { name: 'Hero', role: 'hero' };
+    var ally = cast.filter(function (c) { return c.role === 'ally'; })[0] || cast[1] || { name: 'Ally', role: 'ally' };
+    var rival = cast.filter(function (c) { return c.role === 'rival'; })[0] || cast[cast.length - 1] || { name: 'Rival', role: 'rival' };
+    return { hero: hero, ally: ally, rival: rival };
+  }
+
+  function actor3DHTML(wId, role, member) {
+    var idleSrc = char3DSrc(wId, role, 'idle');
+    var reactSrc = char3DSrc(wId, role, 'react');
+    var name = (member && member.name) || role;
+    return '<div class="scene-3d-actor scene-3d-actor-' + esc(role) + '"' +
+      ' data-role="' + esc(role) + '"' +
+      ' data-world="' + esc(wId) + '"' +
+      ' data-pose="idle"' +
+      ' data-src-idle="' + esc(idleSrc) + '"' +
+      ' data-src-react="' + esc(reactSrc) + '">' +
+      '<div class="scene-3d-actor-shadow" aria-hidden="true"></div>' +
+      '<div class="scene-3d-actor-body">' +
+      '<img class="scene-3d-actor-img" src="' + esc(idleSrc) + '" alt="' + esc(name) + '" decoding="async"/>' +
+      '</div>' +
+      '<span class="scene-3d-nametag">' + esc(name) + '</span>' +
+      '</div>';
+  }
+
+  function scene3DHTML(clip) {
+    var wId = safeWorldId(clip && clip.world);
+    var kind = safePropKind(metaKind(clip || {}));
+    var P = PAL[wId] || PAL.orbit;
+    var n = Math.max(1, (clip && clip.problem && clip.problem.steps && clip.problem.steps.length) || 1);
+    var roles = resolveCast(clip);
+    var tag = PROP_PAYOFF_TAG[kind] || 'SOLVED!';
+    if (kind === 'twin' && clip && clip.problem && /quotient|\/|\bover\b/i.test(clip.problem.prompt || '')) {
+      tag = "(u′v − uv′)/v²";
+    } else if (kind === 'twin') {
+      tag = "u′v + uv′";
+    }
+    var worldTitle = (clip && clip.worldName) || wId;
+    var propAlt = META_LABEL[kind] || kind;
+
+    return '<div class="scene-3d meta-3d w-' + esc(wId) + ' m3d-' + esc(kind) + ' phase-setup"' +
+      ' data-world="' + esc(wId) + '"' +
+      ' data-kind="' + esc(kind) + '"' +
+      ' data-n="' + n + '"' +
+      ' data-k="0"' +
+      ' data-phase="setup"' +
+      ' style="--s3d-a:' + esc(P.a) + ';--s3d-b:' + esc(P.b) + ';--s3d-c:' + esc(P.c) + ';--s3d-ink:' + esc(P.ink) + ';--s3d-dark:' + esc(P.dark) + ';--step-progress:0"' +
+      ' role="img" aria-label="' + esc(worldTitle) + ' 3D scene">' +
+      '<div class="scene-3d-backdrop">' +
+        '<img class="scene-3d-bg" src="' + esc(world3DSrc(wId)) + '" alt="" decoding="async"/>' +
+        '<div class="scene-3d-vignette" aria-hidden="true"></div>' +
+        '<div class="scene-3d-burst" aria-hidden="true"></div>' +
+      '</div>' +
+      '<div class="scene-3d-prop-wrap m3d-prop-' + esc(kind) + '" data-kind="' + esc(kind) + '">' +
+        '<div class="scene-3d-prop-aura" aria-hidden="true"></div>' +
+        '<div id="prop-3d" class="scene-3d-prop-body">' +
+          '<img class="scene-3d-prop" src="' + esc(prop3DSrc(kind)) + '" alt="' + esc(propAlt) + '" decoding="async"/>' +
+        '</div>' +
+        '<div class="scene-3d-prop-shadow" aria-hidden="true"></div>' +
+        '<div class="scene-3d-prop-tag" aria-hidden="true">' + esc(tag) + '</div>' +
+      '</div>' +
+      '<div class="scene-3d-cast">' +
+        actor3DHTML(wId, 'ally', roles.ally) +
+        actor3DHTML(wId, 'hero', roles.hero) +
+        actor3DHTML(wId, 'rival', roles.rival) +
+      '</div>' +
+      '</div>';
+  }
+
+  function sceneHTML(clip, opts) {
+    if (opts && opts.mode === '2d') return sceneSVG(clip);
+    return scene3DHTML(clip);
+  }
+
+  function preloadUrlsForClip(clip, includeReact) {
+    if (!clip) return [];
+    var wId = safeWorldId(clip.world);
+    var kind = safePropKind(metaKind(clip));
+    var urls = [
+      world3DSrc(wId),
+      prop3DSrc(kind),
+      char3DSrc(wId, 'hero', 'idle'),
+      char3DSrc(wId, 'ally', 'idle'),
+      char3DSrc(wId, 'rival', 'idle')
+    ];
+    if (includeReact) {
+      urls.push(
+        char3DSrc(wId, 'hero', 'react'),
+        char3DSrc(wId, 'ally', 'react'),
+        char3DSrc(wId, 'rival', 'react')
+      );
+    }
+    return urls;
+  }
+
+  function setActorPose(actorEl, pose) {
+    if (!actorEl) return;
+    var p = pose === 'react' ? 'react' : 'idle';
+    actorEl.setAttribute('data-pose', p);
+    var img = actorEl.querySelector('.scene-3d-actor-img');
+    if (!img) return;
+    var want = actorEl.getAttribute(p === 'react' ? 'data-src-react' : 'data-src-idle');
+    if (want && img.getAttribute('src') !== want) {
+      img.setAttribute('src', want);
+    }
+  }
+
+  function bind3DFallbacks(sceneEl, clip) {
+    if (!sceneEl || !clip) return;
+    var s3 = sceneEl.querySelector('.scene-3d');
+    if (!s3) return;
+    var fallenBack = false;
+    function fallbackToSVG() {
+      if (fallenBack || !s3.parentNode) return;
+      fallenBack = true;
+      var k = +s3.getAttribute('data-k') || 0;
+      var phase = s3.getAttribute('data-phase') || 'setup';
+      if (s3._poseTimer) {
+        clearTimeout(s3._poseTimer);
+        s3._poseTimer = null;
+      }
+      var wrap = document.createElement('div');
+      wrap.innerHTML = sceneSVG(clip);
+      var svg = wrap.firstElementChild;
+      if (svg) {
+        s3.parentNode.replaceChild(svg, s3);
+        applyMotion(sceneEl, k, phase === 'miss' ? 'build' : phase, null);
+      }
+    }
+
+    var imgs = s3.querySelectorAll('img');
+    for (var i = 0; i < imgs.length; i++) {
+      (function (img) {
+        img.addEventListener('error', function () {
+          var actor = img.closest && img.closest('.scene-3d-actor');
+          if (actor && actor.getAttribute('data-pose') === 'react') {
+            var idleSrc = actor.getAttribute('data-src-idle');
+            if (idleSrc && img.getAttribute('src') !== idleSrc) {
+              actor.setAttribute('data-pose', 'idle');
+              img.setAttribute('src', idleSrc);
+              return;
+            }
+          }
+          fallbackToSVG();
+        });
+      })(imgs[i]);
+    }
+  }
+
+  function applyMotion3D(s3, k, phase, beat) {
+    var n = Math.max(1, +s3.getAttribute('data-n') || 1);
+    k = Math.max(0, Math.min(n, k || 0));
+    var ph = phase || (k === 0 ? 'setup' : k >= n ? 'payoff' : 'build');
+
+    if (s3._poseTimer) {
+      clearTimeout(s3._poseTimer);
+      s3._poseTimer = null;
+    }
+
+    s3.setAttribute('data-phase', ph);
+    s3.setAttribute('data-k', k);
+    s3.style.setProperty('--step-progress', (k / n).toFixed(3));
+    s3.classList.remove('phase-setup', 'phase-build', 'phase-payoff', 'phase-miss');
+    s3.classList.add('phase-' + ph);
+
+    var hero = s3.querySelector('.scene-3d-actor[data-role="hero"]');
+    var ally = s3.querySelector('.scene-3d-actor[data-role="ally"]');
+    var rival = s3.querySelector('.scene-3d-actor[data-role="rival"]');
+    var propWrap = s3.querySelector('.scene-3d-prop-wrap');
+    var burstEl = s3.querySelector('.scene-3d-burst');
+    var heroBody = hero && hero.querySelector('.scene-3d-actor-body');
+
+    [hero, ally, rival].forEach(function (a) {
+      if (a) a.classList.remove('is-celebrate', 'is-recoil', 'is-taunt');
+    });
+    if (heroBody) heroBody.classList.remove('a-shake');
+    if (propWrap) propWrap.classList.remove('is-prop-beat', 'is-prop-payoff', 'is-prop-miss');
+    if (burstEl) burstEl.classList.remove('is-burst');
+
+    if (beat || ph === 'payoff' || ph === 'miss') {
+      void s3.offsetWidth;
+    }
+
+    if (ph === 'miss') {
+      setActorPose(hero, 'idle');
+      setActorPose(ally, 'idle');
+      setActorPose(rival, 'react');
+      if (rival) rival.classList.add('is-taunt');
+      if (hero) hero.classList.add('is-recoil');
+      if (heroBody) heroBody.classList.add('a-shake');
+      if (propWrap) propWrap.classList.add('is-prop-miss');
+      s3._poseTimer = setTimeout(function () {
+        s3._poseTimer = null;
+        if (!s3.isConnected) return;
+        setActorPose(rival, 'idle');
+        if (rival) rival.classList.remove('is-taunt');
+        if (hero) hero.classList.remove('is-recoil');
+        if (heroBody) heroBody.classList.remove('a-shake');
+        if (propWrap) propWrap.classList.remove('is-prop-miss');
+        var settle = k === 0 ? 'setup' : 'build';
+        s3.classList.remove('phase-miss');
+        s3.classList.add('phase-' + settle);
+        s3.setAttribute('data-phase', settle);
+      }, 920);
+    } else if (ph === 'payoff') {
+      setActorPose(hero, 'react');
+      setActorPose(ally, 'react');
+      setActorPose(rival, 'idle');
+      if (hero) hero.classList.add('is-celebrate');
+      if (ally) ally.classList.add('is-celebrate');
+      if (rival) rival.classList.add('is-recoil');
+      if (burstEl) burstEl.classList.add('is-burst');
+      if (propWrap) propWrap.classList.add('is-prop-payoff');
+    } else if (ph === 'build' && beat) {
+      // Correct step mid-clip: lively celebratory react flash <= 780ms, then settle to ready build stance
+      setActorPose(hero, 'react');
+      setActorPose(ally, 'react');
+      setActorPose(rival, 'idle');
+      if (hero) hero.classList.add('is-celebrate');
+      if (ally) ally.classList.add('is-celebrate');
+      if (rival) rival.classList.add('is-recoil');
+      if (burstEl) burstEl.classList.add('is-burst');
+      if (propWrap) propWrap.classList.add('is-prop-beat');
+      s3._poseTimer = setTimeout(function () {
+        s3._poseTimer = null;
+        if (!s3.isConnected) return;
+        setActorPose(hero, 'idle');
+        setActorPose(ally, 'idle');
+        if (hero) hero.classList.remove('is-celebrate');
+        if (ally) ally.classList.remove('is-celebrate');
+        if (rival) rival.classList.remove('is-recoil');
+        if (burstEl) burstEl.classList.remove('is-burst');
+        if (propWrap) propWrap.classList.remove('is-prop-beat');
+      }, 780);
+    } else {
+      setActorPose(hero, 'idle');
+      setActorPose(ally, 'idle');
+      setActorPose(rival, 'idle');
+    }
+
+    return { kind: s3.getAttribute('data-kind'), k: k, n: n, phase: ph };
+  }
+
   function applyMotion(rootEl, k, phase, beat) {
-    var m = rootEl && rootEl.querySelector('.meta');
+    if (!rootEl) return null;
+    var s3 = rootEl.querySelector('.scene-3d');
+    if (s3) return applyMotion3D(s3, k, phase, beat);
+    var m = rootEl.querySelector('.meta');
     if (!m) return null;
     var n = +m.getAttribute('data-n');
     k = Math.max(0, Math.min(n, k));
-    m.setAttribute('data-phase', phase || (k === 0 ? 'setup' : k >= n ? 'payoff' : 'build'));
+    var svgPhase = phase === 'miss' ? (k === 0 ? 'setup' : 'build') : (phase || (k === 0 ? 'setup' : k >= n ? 'payoff' : 'build'));
+    m.setAttribute('data-phase', svgPhase);
     m.setAttribute('data-k', k);
     m.querySelectorAll('[data-ks]').forEach(function (g) {
       var ks = JSON.parse(g.getAttribute('data-ks'));
@@ -492,7 +789,7 @@
   }
 
   function getBackdrop(worldId, seed) {
-    var W = (root && root.M138Worlds) || (typeof require === 'function' ? (function () { try { return require('./worlds.js'); } catch (e) { return null; } })() : null);
+    var W = getWorldsMod();
     if (W && typeof W.backdropSVG === 'function') return W.backdropSVG(worldId, seed);
     return el('rect', { width: VW, height: VH, fill: '#111827' });
   }
@@ -516,6 +813,13 @@
 
   return {
     sceneSVG: sceneSVG,
+    scene3DHTML: scene3DHTML,
+    sceneHTML: sceneHTML,
+    bind3DFallbacks: bind3DFallbacks,
+    preloadUrlsForClip: preloadUrlsForClip,
+    world3DSrc: world3DSrc,
+    char3DSrc: char3DSrc,
+    prop3DSrc: prop3DSrc,
     metaSVG: metaSVG,
     metaKind: metaKind,
     applyMotion: applyMotion,

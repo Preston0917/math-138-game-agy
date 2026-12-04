@@ -53,6 +53,8 @@
     var panelEl = null;
     var wheelLockUntil = 0;
     var timers = [];
+    var RENDER_MODE_KEY = 'm138feed.renderMode';
+    var preloadedUrls = {};
 
     function now() { return Date.now(); }
     function hour() { return new Date(now()).getHours(); }
@@ -60,6 +62,72 @@
       if (C && typeof C.todayKey === 'function') return C.todayKey();
       var d = new Date(now());
       return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    }
+
+    function isLiteMode() {
+      return FC.lite(sess.sig) || !!(S && S.settings && S.settings.lite);
+    }
+
+    function getRenderPref() {
+      if (S && S.settings && (S.settings.renderMode === '2d' || S.settings.renderMode === '3d')) {
+        return S.settings.renderMode;
+      }
+      var saved = store.getItem(RENDER_MODE_KEY);
+      if (saved === '2d' || saved === '3d') return saved;
+      return '3d';
+    }
+
+    function is3DActive() {
+      return getRenderPref() === '3d' && !isLiteMode();
+    }
+
+    function setRenderPref(mode) {
+      var next = mode === '2d' ? '2d' : '3d';
+      if (S) {
+        if (!S.settings || typeof S.settings !== 'object') S.settings = {};
+        S.settings.renderMode = next;
+      }
+      try { store.setItem(RENDER_MODE_KEY, next); } catch (e) { }
+      persist();
+      onProgressChange(S);
+      return next;
+    }
+
+    function preloadUrl(url) {
+      if (!url || preloadedUrls[url] || typeof Image !== 'function') return;
+      preloadedUrls[url] = true;
+      var img = new Image();
+      img.decoding = 'async';
+      img.src = url;
+    }
+
+    function preloadUpcoming(clip) {
+      if (!is3DActive() || !SC || typeof SC.preloadUrlsForClip !== 'function') return;
+      if (clip) {
+        // Warm current clip's _react poses so step payoff / miss swaps have zero flicker
+        SC.preloadUrlsForClip(clip, true).forEach(preloadUrl);
+      }
+      try {
+        var nextId = FC.peekNext(CLIPS, sess, fs, S, ctx());
+        var nextClip = nextId && BY_ID[nextId];
+        if (nextClip) {
+          SC.preloadUrlsForClip(nextClip, false).forEach(preloadUrl);
+        }
+      } catch (e) { }
+      if (clip && W && Array.isArray(W.WORLD_IDS) && typeof SC.world3DSrc === 'function') {
+        var idx = W.WORLD_IDS.indexOf(clip.world);
+        if (idx >= 0) {
+          preloadUrl(SC.world3DSrc(W.WORLD_IDS[(idx + 1) % W.WORLD_IDS.length]));
+        }
+      }
+    }
+
+    function syncRootClasses() {
+      var lite = isLiteMode();
+      var use3D = is3DActive();
+      rootEl.classList.toggle('lite', lite);
+      rootEl.classList.toggle('mode-3d', use3D);
+      rootEl.classList.toggle('mode-2d', !use3D);
     }
 
     function persist() {
@@ -105,6 +173,7 @@
     rootEl.appendChild(stage);
     rootEl.appendChild(toastEl);
     containerEl.appendChild(rootEl);
+    syncRootClasses();
 
     var toastT = null;
     function toast(text) {
@@ -158,8 +227,7 @@
     function onBatteryChange() {
       if (!batteryObj || destroyed) return;
       sess.sig.battery = { level: batteryObj.level, charging: batteryObj.charging };
-      rootEl.classList.toggle('lite', FC.lite(sess.sig));
-      refreshHud();
+      syncRenderModeUI();
     }
     if (typeof navigator !== 'undefined' && navigator.getBattery) {
       navigator.getBattery().then(function (b) {
@@ -212,6 +280,7 @@
       }
 
       if (SC && SC.applyMotion) SC.applyMotion(card, p.si, p.done ? 'payoff' : (p.si === 0 ? 'setup' : 'build'), null);
+      preloadUpcoming(clip);
 
       if (fresh) {
         timers.push(setTimeout(function () {
@@ -238,6 +307,53 @@
       return id;
     }
 
+    // ---------- Scene Mounting & Mode Sync ----------
+    function renderSceneMedia(scene, clip) {
+      if (!scene || !clip || !SC) return;
+      var use3D = is3DActive();
+      var mode = use3D ? '3d' : '2d';
+      var old3D = scene.querySelector('.scene-3d');
+      var oldSVG = scene.querySelector('.scene-svg');
+      if (old3D && old3D._poseTimer) {
+        clearTimeout(old3D._poseTimer);
+        old3D._poseTimer = null;
+      }
+      if (old3D && old3D.parentNode) old3D.parentNode.removeChild(old3D);
+      if (oldSVG && oldSVG.parentNode) oldSVG.parentNode.removeChild(oldSVG);
+
+      var html = (typeof SC.sceneHTML === 'function')
+        ? SC.sceneHTML(clip, { mode: mode })
+        : SC.sceneSVG(clip);
+      var tmp = document.createElement('div');
+      tmp.innerHTML = html;
+      var mediaEl = tmp.firstElementChild;
+      if (mediaEl) {
+        scene.insertBefore(mediaEl, scene.firstChild);
+      }
+      scene.setAttribute('data-render-mode', mode);
+      if (use3D && typeof SC.bind3DFallbacks === 'function') {
+        SC.bind3DFallbacks(scene, clip);
+      }
+    }
+
+    function syncRenderModeUI() {
+      syncRootClasses();
+      if (view && view.card && view.clip) {
+        var scene = view.card.querySelector('.feed-scene');
+        var wantMode = is3DActive() ? '3d' : '2d';
+        if (scene && scene.getAttribute('data-render-mode') !== wantMode) {
+          renderSceneMedia(scene, view.clip);
+          var p = prog();
+          if (p && SC && SC.applyMotion) {
+            SC.applyMotion(view.card, p.si, p.done ? 'payoff' : (p.si === 0 ? 'setup' : 'build'), null);
+          }
+          if (wantMode === '3d') preloadUpcoming(view.clip);
+        }
+        renderBoard();
+      }
+      refreshHud();
+    }
+
     // ---------- Build Card ----------
     function buildCard(clip, resumed) {
       var card = h('section', {
@@ -246,7 +362,8 @@
         'data-world': clip.world
       });
 
-      var scene = h('div', { class: 'feed-scene', html: SC ? SC.sceneSVG(clip) : '' });
+      var scene = h('div', { class: 'feed-scene' });
+      renderSceneMedia(scene, clip);
       scene.appendChild(h('div', { class: 'feed-caption hook', text: clip.beats.hook.text }));
       scene.appendChild(h('div', { class: 'feed-caption payoff' }));
       card.appendChild(scene);
@@ -295,6 +412,29 @@
 
       hud.appendChild(h('div', { class: 'feed-hud-spacer' }));
 
+      // 3D / 2D Render Mode pill
+      var use3D = is3DActive();
+      var liteNow = isLiteMode();
+      var renderBtn = h('button', {
+        class: 'feed-pill render-pill' + (use3D ? ' is-3d' : ''),
+        'aria-pressed': use3D ? 'true' : 'false',
+        title: liteNow
+          ? 'Low-battery Lite mode uses lightweight 2D scenes'
+          : (use3D ? '3D Blender scenes active — tap for 2D SVG' : '2D SVG scenes active — tap for 3D Blender'),
+        text: use3D ? '3D' : '2D',
+        onclick: function (e) {
+          e.stopPropagation();
+          if (isLiteMode()) {
+            toast('Lite mode active — using lightweight 2D scenes');
+            return;
+          }
+          var next = setRenderPref(getRenderPref() === '3d' ? '2d' : '3d');
+          syncRenderModeUI();
+          toast(next === '3d' ? '3D Blender scenes ON' : '2D SVG mode ON');
+        }
+      });
+      hud.appendChild(renderBtn);
+
       // Easy Mode toggle pill
       var easyBtn = h('button', {
         class: 'feed-pill' + (c.easy ? ' easy-on' : ''),
@@ -315,7 +455,8 @@
         hud.appendChild(h('button', {
           class: 'feed-pill motion-ask',
           title: 'Allow posture check for lying-down Easy Mode',
-          text: '📱 Posture',
+          'aria-label': 'Allow posture check',
+          text: '📱 Tilt',
           onclick: function (e) { e.stopPropagation(); askMotionPermission(); }
         }));
       }
@@ -347,12 +488,24 @@
         ]));
       }
 
-      // Meta row with character avatar portrait + World + Topic/Section + Step counter
+      // Meta row with character avatar portrait (3D Blender badge in 3D mode, SVG in 2D/.lite) + World + Topic/Section + Step counter
       var hero = (clip.cast || []).filter(function (c) { return c.role === 'hero'; })[0] || (clip.cast && clip.cast[0]);
       var topicName = (C && C.TOPIC_MAP && C.TOPIC_MAP[clip.topic] && C.TOPIC_MAP[clip.topic].name) || clip.topic;
       var metaRow = h('div', { class: 'feed-meta-row' });
-      if (W && W.avatarSVG && hero) {
-        metaRow.appendChild(h('div', { html: W.avatarSVG(hero, 38) }));
+      if (W && hero) {
+        if (is3DActive() && typeof W.avatar3D === 'function') {
+          var avWrap = h('div', { class: 'feed-avatar-wrap', html: W.avatar3D(clip.world, 'hero', 40) });
+          var avImg = avWrap.querySelector('.feed-avatar-3d-img');
+          var avBadge = avWrap.querySelector('.feed-avatar-3d');
+          if (avImg && avBadge) {
+            avImg.addEventListener('error', function () {
+              avBadge.classList.add('is-fallback');
+            });
+          }
+          metaRow.appendChild(avWrap);
+        } else if (typeof W.avatarSVG === 'function') {
+          metaRow.appendChild(h('div', { class: 'feed-avatar-wrap', html: W.avatarSVG(hero, 38) }));
+        }
       }
       metaRow.appendChild(h('div', { class: 'feed-tag' }, [
         h('b', { text: clip.worldName || clip.world }),
@@ -464,7 +617,10 @@
         cap.classList.add('show');
       }
       if (anim) {
-        var target = view.card.querySelector(isMiss ? '#hero .actor-body' : '#prop .prop-body') || view.card.querySelector('.scene-svg');
+        var has3D = !!view.card.querySelector('.scene-3d');
+        var target = has3D
+          ? view.card.querySelector(isMiss ? '.scene-3d-actor[data-role="hero"] .scene-3d-actor-body' : '.scene-3d-prop-body')
+          : (view.card.querySelector(isMiss ? '#hero .actor-body' : '#prop .prop-body') || view.card.querySelector('.scene-svg'));
         if (target) {
           target.classList.remove('a-' + anim);
           void target.getBoundingClientRect();
@@ -489,6 +645,7 @@
         view.badIdx = step.kind === 'mc' ? input : -1;
         var mb = res.missBeat;
         var mbText = typeof mb === 'string' ? mb : (mb && mb.text);
+        if (SC && SC.applyMotion) SC.applyMotion(view.card, prog().si, 'miss', 'beat');
         playBeat(mbText, 'shake', true);
         view.msg = (res.trap ? res.trap + ' ' : '') + 'Try again, tap Hint, or swipe to skip!';
         view.msgCls = '';
@@ -577,7 +734,7 @@
       panelEl = h('div', { class: 'feed-panel', role: 'dialog', 'aria-label': 'Why this clip' }, [
         h('h3', { text: 'Why this clip?' }),
         h('p', { text: explanation }),
-        h('p', { text: 'Easy Mode: ' + (c.easy ? ('ON (' + c.reasons.join(', ') + ')') : 'OFF') + ' · Lite: ' + (FC.lite(sess.sig) ? 'ON' : 'OFF') + ' · Session Score: ' + sess.solvedSteps + ' steps' }),
+        h('p', { text: 'Easy Mode: ' + (c.easy ? ('ON (' + c.reasons.join(', ') + ')') : 'OFF') + ' · Visuals: ' + (is3DActive() ? '3D' : (isLiteMode() ? '2D (Lite)' : '2D')) + ' · Session Score: ' + sess.solvedSteps + ' steps' }),
         h('table', {}, [
           h('thead', {}, [h('tr', {}, [h('th', { text: 'Topic' }), h('th', { text: 'Prior' }), h('th', { text: 'Miss%' }), h('th', { text: 'Weight' })])]),
           h('tbody', {}, rows)
@@ -705,6 +862,7 @@
       isActive = true;
       S = FC.loadShared(store, C, FG);
       sess = FC.resumeOrNew(fs, now());
+      syncRootClasses();
       if (!view) {
         var cid = FC.currentId(sess);
         if (cid && BY_ID[cid]) showClip(cid, 1);
@@ -712,8 +870,7 @@
       } else {
         var p = prog();
         if (p) p.shownAt = now();
-        refreshHud();
-        renderBoard();
+        syncRenderModeUI();
       }
     }
 
@@ -725,8 +882,7 @@
 
     function refresh() {
       S = FC.loadShared(store, C, FG);
-      refreshHud();
-      renderBoard();
+      syncRenderModeUI();
     }
 
     function destroy() {
@@ -734,6 +890,13 @@
       isActive = false;
       timers.forEach(clearTimeout);
       clearTimeout(toastT);
+      if (view && view.card) {
+        var s3 = view.card.querySelector('.scene-3d');
+        if (s3 && s3._poseTimer) {
+          clearTimeout(s3._poseTimer);
+          s3._poseTimer = null;
+        }
+      }
       if (orientOn && typeof window !== 'undefined') window.removeEventListener('deviceorientation', onDeviceOrientation);
       if (batteryObj) {
         batteryObj.removeEventListener('levelchange', onBatteryChange);

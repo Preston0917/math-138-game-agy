@@ -68,55 +68,60 @@
   right: 0;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: max(8px, env(safe-area-inset-top)) 10px 6px;
+  flex-wrap: nowrap;
+  gap: 5px;
+  padding: max(8px, env(safe-area-inset-top)) 8px 4px;
   z-index: 8;
   pointer-events: none;
 }
 
 .feed-root .feed-hud > * {
   pointer-events: auto;
+  flex: 0 0 auto;
 }
 
 .feed-root .feed-score {
   display: inline-flex;
   align-items: baseline;
-  gap: 5px;
-  background: rgba(8, 12, 24, 0.68);
+  gap: 4px;
+  background: rgba(8, 12, 24, 0.72);
   backdrop-filter: blur(6px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 999px;
-  padding: 3px 10px;
+  padding: 2px 8px;
   font-weight: 800;
+  white-space: nowrap;
 }
 
 .feed-root .feed-score b {
-  font-size: 19px;
+  font-size: 16px;
   color: #ffe14d;
 }
 
 .feed-root .feed-score span {
-  font-size: 11px;
+  font-size: 10px;
   color: #e2e8f0;
   text-transform: uppercase;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.35px;
 }
 
 .feed-root .feed-hud-spacer {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 2px;
 }
 
 .feed-root .feed-pill {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  gap: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 999px;
-  padding: 4px 9px;
-  font-size: 12px;
+  padding: 3px 7px;
+  font-size: 11px;
   font-weight: 700;
-  background: rgba(8, 12, 24, 0.68);
+  line-height: 1.25;
+  white-space: nowrap;
+  background: rgba(8, 12, 24, 0.72);
   color: #f8fafc;
   cursor: pointer;
 }
@@ -137,6 +142,18 @@
   background: #1d4ed8;
   border-color: #93c5fd;
   color: #eff6ff;
+}
+
+.feed-root .feed-pill.render-pill {
+  padding: 4px 8px;
+  letter-spacing: 0.25px;
+}
+
+.feed-root .feed-pill.render-pill.is-3d {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.88), rgba(99, 102, 241, 0.88));
+  border-color: rgba(125, 211, 252, 0.82);
+  color: #ffffff;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.35);
 }
 
 /* ---------- Floating Right Rail ---------- */
@@ -170,12 +187,13 @@
   transform: scale(0.92);
 }
 
-/* ---------- Animated SVG Scene ---------- */
+/* ---------- Animated 3D & SVG Scene Stage ---------- */
 .feed-root .feed-scene {
   position: relative;
-  flex: 0 0 34%;
-  min-height: 196px;
-  max-height: 270px;
+  flex: 0 0 36%;
+  min-height: 224px;
+  max-height: 278px;
+  width: 100%;
   overflow: hidden;
   touch-action: none;
   background: #0f172a;
@@ -187,6 +205,406 @@
   width: 100%;
   height: 100%;
   display: block;
+}
+
+/* ---------- Layered 3D Blender Scene Stage ---------- */
+.feed-root .scene-3d {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  perspective: 720px;
+  transform-style: preserve-3d;
+  --s3d-a: #39f3ff;
+  --s3d-b: #ff3df0;
+  --s3d-c: #ffe14d;
+  --s3d-dark: #0f172a;
+  --step-progress: 0;
+  background: var(--s3d-dark);
+}
+
+/* Layer 1: Full-bleed 3D Diorama Backdrop */
+.feed-root .scene-3d-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.feed-root .scene-3d-bg {
+  position: absolute;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+  object-fit: cover;
+  object-position: center bottom;
+  display: block;
+  user-select: none;
+  pointer-events: none;
+  transform: translate3d(0, 0, 0) scale(1.02);
+  animation: feed-3d-bg-float 14s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes feed-3d-bg-float {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1.02); }
+  50% { transform: translate3d(0, -3px, 0) scale(1.045); }
+}
+
+.feed-root .scene-3d-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(4, 8, 18, 0.56) 0%, rgba(4, 8, 18, 0.14) 28%, rgba(4, 8, 18, 0) 56%, rgba(4, 8, 18, 0.44) 100%),
+    radial-gradient(ellipse at 50% 44%, transparent 48%, rgba(4, 8, 18, 0.34) 100%);
+}
+
+.feed-root .scene-3d-burst {
+  position: absolute;
+  left: 48%;
+  top: 44%;
+  width: 240px;
+  height: 240px;
+  margin-left: -120px;
+  margin-top: -120px;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle, rgba(255, 225, 77, 0.85) 0%, rgba(255, 225, 77, 0.34) 36%, rgba(57, 243, 255, 0.18) 62%, transparent 74%);
+  mix-blend-mode: screen;
+}
+
+.feed-root .scene-3d-burst.is-burst {
+  animation: feed-3d-burst 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes feed-3d-burst {
+  0% { transform: scale(0.25); opacity: 0.98; }
+  45% { transform: scale(1.12); opacity: 0.82; }
+  100% { transform: scale(1.55); opacity: 0; }
+}
+
+/* Layer 2: Floating Center 3D Calculus Prop */
+.feed-root .scene-3d-prop-wrap {
+  position: absolute;
+  left: 47%;
+  top: clamp(72px, 31%, 86px);
+  transform: translateX(-50%);
+  width: clamp(74px, 21.5%, 94px);
+  height: clamp(74px, 21.5%, 94px);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.feed-root .scene-3d-prop-aura {
+  position: absolute;
+  inset: -14%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--s3d-a) 0%, transparent 68%);
+  opacity: 0.3;
+  filter: blur(8px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.feed-root .scene-3d.phase-build .scene-3d-prop-aura {
+  opacity: 0.48;
+  transform: scale(1.08);
+}
+
+.feed-root .scene-3d.phase-payoff .scene-3d-prop-aura {
+  background: radial-gradient(circle, var(--s3d-c) 0%, var(--s3d-a) 42%, transparent 72%);
+  opacity: 0.72;
+  transform: scale(1.22);
+}
+
+.feed-root .scene-3d-prop-body {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: 50% 50%;
+  animation: feed-3d-prop-hover 3.2s ease-in-out infinite;
+  will-change: transform, filter;
+}
+
+@keyframes feed-3d-prop-hover {
+  0%, 100% { transform: translate3d(0, 0, 0) rotateY(-5deg); }
+  50% { transform: translate3d(0, -6px, 0) rotateY(5deg); }
+}
+
+.feed-root .scene-3d.phase-build .scene-3d-prop-body {
+  animation: feed-3d-prop-build 2.1s ease-in-out infinite;
+}
+
+@keyframes feed-3d-prop-build {
+  0%, 100% { transform: translate3d(0, -1px, 0) scale(1.03) rotateY(-7deg); filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 10px var(--s3d-a)); }
+  50% { transform: translate3d(0, -8px, 0) scale(1.07) rotateY(7deg); filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 14px var(--s3d-c)); }
+}
+
+.feed-root .scene-3d-prop {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  user-select: none;
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.48)) drop-shadow(0 0 6px rgba(255, 255, 255, 0.22));
+}
+
+.feed-root .scene-3d-prop-shadow {
+  position: absolute;
+  bottom: -10px;
+  left: 50%;
+  width: 66%;
+  height: 12px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.42) 0%, transparent 72%);
+  pointer-events: none;
+}
+
+.feed-root .scene-3d-prop-tag {
+  position: absolute;
+  bottom: -14px;
+  left: 50%;
+  transform: translateX(-50%) scale(0.84);
+  white-space: nowrap;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.25px;
+  background: rgba(8, 12, 24, 0.84);
+  color: #ffe14d;
+  border: 1px solid rgba(255, 225, 77, 0.65);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  transition: opacity 0.28s ease, transform 0.34s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+.feed-root .scene-3d.phase-payoff .scene-3d-prop-tag {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+
+/* Chapter-specific 3D Prop Burst Animations (all strictly <= 740ms) */
+.feed-root .scene-3d-prop-wrap.is-prop-beat .scene-3d-prop-body {
+  animation: feed-3d-prop-surge 0.62s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+.feed-root .scene-3d-prop-wrap.is-prop-payoff .scene-3d-prop-body {
+  animation: feed-3d-prop-payoff 0.72s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+.feed-root .scene-3d.m3d-gears .scene-3d-prop-wrap.is-prop-beat .scene-3d-prop-body,
+.feed-root .scene-3d.m3d-twin .scene-3d-prop-wrap.is-prop-beat .scene-3d-prop-body,
+.feed-root .scene-3d.m3d-gears .scene-3d-prop-wrap.is-prop-payoff .scene-3d-prop-body,
+.feed-root .scene-3d.m3d-twin .scene-3d-prop-wrap.is-prop-payoff .scene-3d-prop-body {
+  animation: feed-3d-prop-spin 0.68s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+
+.feed-root .scene-3d.m3d-freeze .scene-3d-prop-wrap.is-prop-payoff .scene-3d-prop-body {
+  animation: feed-3d-prop-shatter 0.68s ease-out;
+}
+
+.feed-root .scene-3d-prop-wrap.is-prop-miss .scene-3d-prop-body {
+  animation: feed-shake 0.44s ease-out;
+}
+
+@keyframes feed-3d-prop-surge {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  32% { transform: translate3d(0, -10px, 0) scale(1.22, 0.88); filter: brightness(1.45) drop-shadow(0 0 14px #ffe14d); }
+  66% { transform: translate3d(0, -4px, 0) scale(0.94, 1.08); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes feed-3d-prop-payoff {
+  0% { transform: translate3d(0, 4px, 0) scale(0.86, 1.14); }
+  36% { transform: translate3d(0, -14px, 0) scale(1.26, 0.88) rotate(-4deg); filter: brightness(1.75) drop-shadow(0 0 18px #ffe14d); }
+  70% { transform: translate3d(0, -4px, 0) scale(0.96, 1.08) rotate(2deg); }
+  100% { transform: translate3d(0, 0, 0) scale(1.04); }
+}
+
+@keyframes feed-3d-prop-spin {
+  0% { transform: scale(0.92) rotate(0deg); }
+  45% { transform: scale(1.2) rotate(200deg); filter: brightness(1.6) drop-shadow(0 0 16px #ffe14d); }
+  100% { transform: scale(1.04) rotate(360deg); }
+}
+
+@keyframes feed-3d-prop-shatter {
+  0% { transform: scale(1); filter: brightness(1); }
+  25% { transform: scale(1.24, 0.84) rotate(-7deg); filter: brightness(2.2) drop-shadow(0 0 16px #bae6fd); }
+  55% { transform: scale(0.9, 1.16) rotate(6deg); filter: brightness(1.7) drop-shadow(0 0 14px #ffe14d); }
+  100% { transform: scale(1.04) rotate(0deg); filter: brightness(1.1); }
+}
+
+/* Layer 3: 3D Cast Characters on Stage Floor (no stacking context so ally=2 < prop=3 < hero/rival=4) */
+.feed-root .scene-3d-cast {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.feed-root .scene-3d-actor {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-origin: 50% 90%;
+  transition: transform 0.34s cubic-bezier(0.22, 1.15, 0.36, 1), filter 0.3s ease;
+}
+
+.feed-root .scene-3d-actor-hero {
+  left: 3.5%;
+  bottom: 18px;
+  width: clamp(84px, 25%, 112px);
+  z-index: 4;
+}
+
+.feed-root .scene-3d-actor-ally {
+  left: 47%;
+  bottom: 30px;
+  width: clamp(58px, 16.5%, 78px);
+  transform: translateX(-50%);
+  z-index: 2;
+}
+
+.feed-root .scene-3d-actor-rival {
+  right: max(48px, 12%);
+  bottom: 18px;
+  width: clamp(84px, 25%, 112px);
+  z-index: 4;
+}
+
+.feed-root .scene-3d-actor-shadow {
+  position: absolute;
+  bottom: 15px;
+  left: 50%;
+  width: 64%;
+  height: 11px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.56) 0%, rgba(0, 0, 0, 0.16) 55%, transparent 76%);
+}
+
+.feed-root .scene-3d-actor-body {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  transform-origin: 50% 88%;
+  will-change: transform, filter;
+}
+
+.feed-root .scene-3d-actor-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  user-select: none;
+  filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.45));
+}
+
+.feed-root .scene-3d-actor-ally .scene-3d-actor-img {
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.4)) brightness(0.95);
+}
+
+/* Lively idle / build anticipation (translate3d / rotateY) */
+.feed-root .scene-3d.phase-setup .scene-3d-actor-hero .scene-3d-actor-body,
+.feed-root .scene-3d.phase-build .scene-3d-actor-hero .scene-3d-actor-body {
+  animation: feed-3d-actor-ready 2.4s ease-in-out infinite;
+}
+
+.feed-root .scene-3d.phase-setup .scene-3d-actor-rival .scene-3d-actor-body,
+.feed-root .scene-3d.phase-build .scene-3d-actor-rival .scene-3d-actor-body {
+  animation: feed-3d-actor-ready 2.8s ease-in-out 0.6s infinite;
+}
+
+.feed-root .scene-3d.phase-build .scene-3d-actor-ally .scene-3d-actor-body {
+  animation: feed-3d-actor-ready 2.6s ease-in-out 0.3s infinite;
+}
+
+@keyframes feed-3d-actor-ready {
+  0%, 100% { transform: translate3d(0, 0, 0) rotateY(0deg); }
+  50% { transform: translate3d(0, -4px, 0) rotateY(7deg) scale(1.02); }
+}
+
+/* Payoff / Correct Step Celebration (<= 740ms) */
+.feed-root .scene-3d-actor.is-celebrate .scene-3d-actor-body {
+  animation: feed-3d-celebrate 0.72s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+@keyframes feed-3d-celebrate {
+  0% { transform: translate3d(0, 0, 0) scale(1, 1); }
+  20% { transform: translate3d(0, 3px, 0) scale(1.12, 0.88); }
+  48% { transform: translate3d(0, -24px, 0) scale(0.96, 1.1) rotateY(-12deg); filter: drop-shadow(0 0 14px #ffe14d) brightness(1.22); }
+  76% { transform: translate3d(0, -5px, 0) scale(1.04, 0.96); }
+  100% { transform: translate3d(0, 0, 0) scale(1); filter: drop-shadow(0 0 8px rgba(255, 225, 77, 0.65)); }
+}
+
+/* Rival Recoil on Payoff (<= 620ms) */
+.feed-root .scene-3d-actor-rival.is-recoil .scene-3d-actor-body {
+  animation: feed-3d-rival-recoil 0.62s ease-out forwards;
+}
+
+@keyframes feed-3d-rival-recoil {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  35% { transform: translate3d(14px, -4px, 0) rotate(12deg) scale(0.94); filter: brightness(0.85); }
+  100% { transform: translate3d(8px, 2px, 0) rotate(6deg) scale(0.94); filter: brightness(0.86); }
+}
+
+/* Rival Mischievous Lunge / Taunt on Miss (<= 640ms) */
+.feed-root .scene-3d-actor-rival.is-taunt .scene-3d-actor-body {
+  animation: feed-3d-rival-taunt 0.64s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+
+@keyframes feed-3d-rival-taunt {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  34% { transform: translate3d(-18px, -10px, 0) scale(1.12) rotate(-8deg); filter: drop-shadow(0 0 12px #ff3df0) brightness(1.18); }
+  68% { transform: translate3d(-6px, -3px, 0) scale(1.05) rotate(-3deg); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+/* Hero Recoil on Miss */
+.feed-root .scene-3d-actor-hero.is-recoil {
+  filter: saturate(0.88);
+}
+
+/* Crisp Character Name Pills */
+.feed-root .scene-3d-nametag {
+  margin-top: -6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font: 800 9.5px/1.15 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: 0.2px;
+  color: #f8fafc;
+  background: rgba(7, 11, 20, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  z-index: 2;
+}
+
+.feed-root .scene-3d-actor-hero .scene-3d-nametag {
+  border-color: rgba(57, 243, 255, 0.52);
+}
+
+.feed-root .scene-3d-actor-rival .scene-3d-nametag {
+  border-color: rgba(255, 111, 168, 0.52);
+}
+
+.feed-root .scene-3d-actor-ally .scene-3d-nametag {
+  font-size: 8.5px;
+  padding: 1px 6px;
+  opacity: 0.92;
 }
 
 .feed-root .nametag {
@@ -238,30 +656,32 @@
 }
 
 .feed-root .feed-caption.hook {
-  top: 44px;
-  font-size: 19px;
-  line-height: 1.16;
+  top: 40px;
+  font-size: 15.5px;
+  line-height: 1.15;
   color: #ffffff;
   animation: feed-hookin 0.75s ease-out both;
 }
 
 .feed-root .feed-card.intro-done .feed-caption.hook {
-  font-size: 12.5px;
-  top: 42px;
-  opacity: 0.9;
+  font-size: 12px;
+  top: 40px;
+  opacity: 0.92;
   animation: none;
 }
 
 .feed-root .feed-caption.payoff {
-  bottom: 10px;
+  bottom: 18px;
   font-size: 14.5px;
   color: #ffe14d;
   opacity: 0;
-  background: rgba(0, 0, 0, 0.56);
+  background: rgba(0, 0, 0, 0.68);
+  border: 1px solid rgba(255, 225, 77, 0.28);
   border-radius: 10px;
   padding: 5px 10px;
   right: auto;
   max-width: 82%;
+  z-index: 6;
 }
 
 .feed-root .feed-caption.payoff.show {
@@ -315,7 +735,11 @@
 /* Low-battery Lite mode & reduced motion static fallback */
 .feed-root.lite .rain,
 .feed-root.lite .bubble,
-.feed-root.lite .mk {
+.feed-root.lite .mk,
+.feed-root.lite .scene-3d-bg,
+.feed-root.lite .scene-3d-prop-body,
+.feed-root.lite .scene-3d-actor-body,
+.feed-root.lite .scene-3d-burst {
   animation: none !important;
   transition: none !important;
 }
@@ -325,7 +749,14 @@
   .feed-root .bubble,
   .feed-root .mk,
   .feed-root .feed-card,
-  .feed-root .feed-caption {
+  .feed-root .feed-caption,
+  .feed-root .scene-3d-bg,
+  .feed-root .scene-3d-prop-body,
+  .feed-root .scene-3d-actor-body,
+  .feed-root .scene-3d-actor,
+  .feed-root .scene-3d-burst,
+  .feed-root .scene-3d-prop-aura,
+  .feed-root .scene-3d-prop-tag {
     animation: none !important;
     transition: none !important;
   }
@@ -355,9 +786,57 @@
   margin-bottom: 6px;
 }
 
+.feed-root .feed-avatar-wrap {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .feed-root .feed-avatar {
   flex: 0 0 auto;
   border-radius: 50%;
+}
+
+.feed-root .feed-avatar-3d {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid var(--av-ring, #39f3ff);
+  background: radial-gradient(circle at 50% 30%, var(--av-bg2, #1e293b), var(--av-bg, #0f172a));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+.feed-root .feed-avatar-3d-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  transform: scale(1.18);
+  display: block;
+}
+
+.feed-root .feed-avatar-3d-fb {
+  display: none;
+  width: 100%;
+  height: 100%;
+}
+
+.feed-root .feed-avatar-3d.is-fallback {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.feed-root .feed-avatar-3d.is-fallback .feed-avatar-3d-img {
+  display: none;
+}
+
+.feed-root .feed-avatar-3d.is-fallback .feed-avatar-3d-fb {
+  display: inline-flex;
 }
 
 .feed-root .feed-tag {

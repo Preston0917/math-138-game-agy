@@ -1,10 +1,10 @@
-# 3D Assets Evaluation — Grok Research vs. Offline Procedural Blender Pipeline
+# 3D Assets Evaluation & Shipping Offline Blender 5.3 Pipeline
 
-**Decision:** Keep the **2D-first articulated Canvas engine** (`window.M138Arena`) as the shipping renderer for the Dec 16, 2026 MATH 138 final (per ADR-0001). Reject all AI SaaS 3D generators. Use our **verified offline procedural Blender 5.3 pipeline** (`tools/blender-3d/build_3d_fighters.py`) as the zero-bloat, zero-IP-risk 3D upgrade path if Preston is playing daily by Dec 9 or post-final.
+**Decision:** Reject all AI SaaS 3D generators. Ship **115 real Blender 5.3 studio-lit 3D PNG assets live by default** across **BOTH** the **Fight Arena** (54 fighter pose sprites, **872.7 KB**) and the **Scroll Learning Feed** (61 World dioramas, cast poses, and calculus props, **625.0 KB**), with a **1-tap `3D / 2D` toggle**, automatic **`.lite` low-battery / reduced-motion 2D fallback**, zero-build **`file://` + GitHub Pages** compatibility, and strict **`connect-src 'none'`** CSP. Raw `.glb` binaries stay out of git via reproducible offline Blender 5.3 scripts (`tools/blender-3d/build_3d_fighters.py`, `render_fight_sprites.py`, `build_3d_feed.py`).
 
 ---
 
-## 1. Skeptical Evaluation of Grok's AI 3D Research (Rejected for Dec 16)
+## 1. Skeptical Evaluation of Grok's AI 3D Research (Rejected)
 
 Vendor benchmarks and X/Twitter hype threads pitch one-click text/image-to-3D workflows. Every external AI 3D tool fails at least two hard constraints of this project (strict mobile budgets, offline CSP `connect-src 'none'`, zero IP/license traps, and zero distraction from practice reps):
 
@@ -23,36 +23,30 @@ Vendor benchmarks and X/Twitter hype threads pitch one-click text/image-to-3D wo
 
 ---
 
-## 2. Why ADR-0001's 2D-First Articulated Canvas Engine Ships Now
+## 2. Why Studio-Lit 3D Sprites + 2D Fallback Beat Runtime WebGL/Three.js
 
-Shipping the 2D fight skin over our deterministic step engine (`js/arena-renderer.js`) wins every metric that matters before Dec 16:
+Pre-rendering our procedural Blender 5.3 models into crisp transparent PNG sprites (`assets/fight-3d/` + `assets/feed-3d/`) and compositing them over our existing Canvas & DOM/CSS motion engines (`js/arena-renderer.js`, `js/feed-scenes.js`) delivers true 3D depth with zero runtime WebGL cost:
 
-1. **Instant mobile load & zero binary bloat:** Plain static HTML/CSS/JS with zero build step and zero runtime `.glb` / WebGL bundle downloads (no Three.js 600 KB+ parser overhead).
-2. **Locked 60 fps on phone portrait (`390×844`):** Articulated 2D Canvas renders smoothly on mobile Safari/Chrome with a built-in `setLite(bool)` toggle for low battery and `prefers-reduced-motion`.
-3. **All 9 distinct chapter silhouettes ready today:** Player + 7 topic bosses + Mock Final boss with readable chapter props and exaggerated poses that never obscure the math prompt or 4×4 numpad.
-4. **Strict `<= 900 ms` non-blocking clip budget (`ANIM_MAX_MS = 900`):** Every animation is immediately interruptible so fast reps are never gated by cinema.
-5. **Cleanly decoupled renderer API ready for a Dec 9 / post-final 3D swap:** `window.M138Arena` exposes:
-   - `mount(containerEl)`
-   - `setMatchup({ opponentId, equipped, playerHpPct, oppHpPct, combo, style })`
-   - `setWindup(fraction0to1)`
-   - `play(animType, { opponentId, onDone? })` for `idle`, `punch`, `dodge`, `counter`, `hit`, `ko`, `victory`
-   - `setLite(bool)` / `destroy()`
-
-A future Three.js `GLTFLoader` + `AnimationMixer` adapter can implement this exact interface and drop in behind a feature flag without touching `core.js`, `fight.js`, `engine.js`, or any step widget.
+1. **Instant mobile load & zero WebGL/Three.js bloat:** Plain static HTML/CSS/JS with zero build step and zero runtime `.glb` or Three.js (600 KB+ parser) downloads. Total shipping 3D payload across all 115 PNGs is **1,497.7 KB (< 1.5 MB)**, with every individual sprite `< 50 KB`.
+2. **Works identically on `file://` and GitHub Pages under `connect-src 'none'`:** Standard `<img>` / `Image()` loads require no `fetch()` or CORS server, so offline double-click `file://` and GitHub Pages behave identically.
+3. **1-tap `3D / 2D` toggle + automatic `.lite` fallback:** Both Fight Arena (`M138Arena.setRenderMode`) and Scroll Learning Feed (`.render-pill`) default to **3D**, toggle cleanly between **3D** and **2D** (articulated 2D Canvas / animated 2D SVG) in one tap, and automatically fall back to lightweight 2D whenever `.lite` (low-battery <= 20% unplugged) or `prefers-reduced-motion` is active.
+4. **Strict `<= 900 ms` non-blocking clip budget (`ANIM_MAX_MS = 900`):** Every combat pose swap and Feed `_react.png` payoff burst is immediately interruptible so fast calculus reps are never gated by cinema.
 
 ---
 
-## 3. Verified Offline Procedural Blender 5.3 Pipeline (Dec 9 / Post-Final Ready)
+## 3. Shipping Offline Procedural Blender 5.3 Pipeline (115 Live PNG Assets)
 
-Instead of cloud SaaS or licensed meshes, `tools/blender-3d/build_3d_fighters.py` builds all 9 original low-poly fighters **100% offline in headless Blender 5.3.0** (CPU-only, zero external Python deps, **1.28 s total build time** for all 9 GLBs + 3×3 Workbench contact sheet).
+All 115 shipping 3D assets are generated **100% offline in headless Blender 5.3.0** (CPU-only, zero external Python deps, zero licensed IP, zero cloud credits). Raw `.glb` files write to `/Volumes/Dev/tmp/` and stay **out of git**; only the reproducible Python scripts, JSON manifests, and compact shipping PNGs live in git.
 
-- **Zero IP / zero license risk:** 100% procedural primitive geometry + hand-keyed poses + flat untextured PBR materials authored in one Python script. Blender outputs are unencumbered.
-- **Zero git bloat:** Generated `.glb` binaries and contact sheet PNG write to `/Volumes/Dev/tmp/agy-math138-3d/` by default; only the script, README, and verified `tools/blender-3d/manifest.json` live in git.
-- **Hard automated gates:** The script parses every exported `.glb` binary (`glTF` v2 magic + embedded JSON chunk) and fails non-zero if any asset hits `>= 500 tris`, `>= 100 KB`, misses any of the 6 clips (`idle`, `windup`, `punch`, `dodge`, `hit`, `ko`), or exceeds `900 ms`.
+| Surface | Reproducible Scripts | Output Dir | Assets | Total Size | Max File |
+| --- | --- | --- | --- | ---: | ---: |
+| **Fight Arena** | `tools/blender-3d/build_3d_fighters.py` + `render_fight_sprites.py` | `assets/fight-3d/` | **54 PNGs** (9 fighters × 6 poses: `idle`, `windup`, `punch`, `dodge`, `hit`, `ko`) | **872.7 KB** | 21.0 KB |
+| **Scroll Learning Feed** | `tools/blender-3d/build_3d_feed.py` | `assets/feed-3d/` | **61 PNGs** (7 World dioramas + 21 cast characters × 2 poses `idle`/`react` + 12 chapter calculus props) | **625.0 KB** | 49.3 KB |
+| **Combined Shipping 3D** | 3 offline Blender 5.3 scripts | `assets/*-3d/` | **115 PNGs** (all verified PNG magic bytes, `< 65 KB` each, `< 2 MB` total) | **1,497.7 KB** | 49.3 KB |
 
-### Verified Build Output (`tools/blender-3d/manifest.json`, Blender 5.3.0, 24 fps)
+### Verified Fight Arena Fighter Models (`tools/blender-3d/manifest.json`, Blender 5.3.0, 24 fps)
 
-| ID | Fighter | Tris (< 500) | Bones | GLB Size (< 100 KB) | Clips (6) | Max Clip (<= 900 ms) |
+| ID | Fighter | Tris (< 500) | Bones | GLB Size (< 100 KB) | Poses / Clips (6) | Max Clip (<= 900 ms) |
 | --- | --- | ---: | ---: | ---: | --- | ---: |
 | `player` | Player | 240 | 12 | 88.6 KB | `idle`, `windup`, `punch`, `dodge`, `hit`, `ko` | 833.3 ms |
 | `chain` | Knuckles Chainz | 276 | 12 | 90.8 KB | `idle`, `windup`, `punch`, `dodge`, `hit`, `ko` | 833.3 ms |
@@ -64,6 +58,9 @@ Instead of cloud SaaS or licensed meshes, `tools/blender-3d/build_3d_fighters.py
 | `integrals` | Riemann Rex | 300 | 13 | 96.3 KB | `idle`, `windup`, `punch`, `dodge`, `hit`, `ko` | 833.3 ms |
 | `mock` | The Survey | 276 | 12 | 92.3 KB | `idle`, `windup`, `punch`, `dodge`, `hit`, `ko` | 833.3 ms |
 
-- **Total 9-fighter payload:** **824.1 KB** (all 9 fighters combined, valid glTF 2.0 binary).
-- **Clip durations (24 fps):** `idle` 833.3 ms (20f loop), `windup` 500.0 ms (12f), `punch` 666.7 ms (16f, chapter-specific signature move), `dodge` 500.0 ms (12f), `hit` 500.0 ms (12f), `ko` 833.3 ms (20f, hold last frames).
-- **Visual proof:** `/Volumes/Dev/tmp/agy-math138-3d/blender-3d-contact-sheet.png` (3×3 Workbench studio render, mid-punch silhouettes, color-coded bars).
+### Verified Scroll Learning Feed 3D Kit (`tools/blender-3d/feed-manifest.json`, Blender 5.3.0)
+
+- **7 World Diorama Backdrops (`world_<id>.png`):** `orbit`, `neon`, `reef`, `mesa`, `ink`, `fruit`, `pixel`.
+- **21 Cast Characters × 2 Poses (`char_<world>_<role>_<pose>.png`, 42 PNGs):** `hero`, `ally`, and `rival` per World, each in `idle` and `react` (swapped live on step payoff / miss).
+- **12 Chapter Calculus Props (`prop_<kind>.png`):** `beam`, `climb`, `drop`, `freeze`, `gears`, `ladder`, `rects`, `signs`, `slopes`, `squeeze`, `tank`, `twin`.
+- **Automated Verification (`test/feed-test.js` + `test/browser-e2e.js`):** Every run verifies all 115 PNGs on disk (magic bytes, `< 65 KB` per file, `< 2 MB` total, full `M138FeedScenes.preloadUrlsForClip` coverage across all 76 clips) plus live headless Chrome rendering across both `file://` and `http://` (`img.complete && img.naturalWidth > 0`, `_react.png` pose swap on solve, `3D -> 2D -> 3D` toggles in Fight & Feed, and visual contact sheets `07-contact-sheet.png` + `08-feed-3d-worlds-sheet.png`).

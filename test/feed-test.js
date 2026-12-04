@@ -5,8 +5,10 @@
    Run standalone: node test/feed-test.js */
 'use strict';
 
+const fs = require('fs');
 const path = require('path');
-const JS_DIR = path.join(__dirname, '..', 'js');
+const ROOT_DIR = path.join(__dirname, '..');
+const JS_DIR = path.join(ROOT_DIR, 'js');
 
 global.window = global;
 const Core = require(path.join(JS_DIR, 'core.js'));
@@ -16,6 +18,7 @@ const Worlds = require(path.join(JS_DIR, 'worlds.js'));
 const ClipLib = require(path.join(JS_DIR, 'clip-lib.js'));
 const FeedClips = require(path.join(JS_DIR, 'feed-clips.js'));
 const FeedCore = require(path.join(JS_DIR, 'feed-core.js'));
+const FeedScenes = require(path.join(JS_DIR, 'feed-scenes.js'));
 
 function makeRng(seed) {
   let s = seed >>> 0;
@@ -241,6 +244,68 @@ function run() {
     eq(S.day.steps, clip.problem.steps.length, 'shared M138Core daily steps incremented');
     ok(S.xp > 0, 'shared M138Core XP incremented');
     eq(S.topics[clip.topic].seen, 1, 'shared M138Core topic Leitner updated');
+  });
+
+  // 9. Verify all 115 Blender 3D PNG assets (61 Feed + 54 Fight) + preloadUrlsForClip coverage
+  test('assets-3d: all 115 Blender PNGs (61 feed-3d + 54 fight-3d) valid PNG, <65KB each, <2MB total, match preloadUrlsForClip', () => {
+    const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const MAX_FILE_BYTES = 65 * 1024;
+    const MAX_TOTAL_BYTES = 2 * 1024 * 1024;
+
+    const feedDir = path.join(ROOT_DIR, 'assets', 'feed-3d');
+    const fightDir = path.join(ROOT_DIR, 'assets', 'fight-3d');
+
+    const expectedFeed = new Set();
+    const roles = ['hero', 'ally', 'rival'];
+    const castPoses = ['idle', 'react'];
+    Worlds.WORLD_IDS.forEach(w => {
+      expectedFeed.add(`world_${w}.png`);
+      roles.forEach(r => castPoses.forEach(p => expectedFeed.add(`char_${w}_${r}_${p}.png`)));
+    });
+    FeedScenes.META_KINDS.forEach(k => expectedFeed.add(`prop_${k}.png`));
+    eq(expectedFeed.size, 61, 'expected 61 feed-3d assets (7 worlds + 42 cast + 12 props)');
+
+    const fighters = ['player', 'chain', 'relrates', 'signchart', 'optim', 'lhop', 'limits', 'integrals', 'mock'];
+    const fightPoses = ['idle', 'windup', 'punch', 'dodge', 'hit', 'ko'];
+    const expectedFight = new Set();
+    fighters.forEach(f => fightPoses.forEach(p => expectedFight.add(`${f}_${p}.png`)));
+    eq(expectedFight.size, 54, 'expected 54 fight-3d assets (9 fighters x 6 poses)');
+
+    const actualFeed = fs.readdirSync(feedDir).filter(f => f.endsWith('.png'));
+    const actualFight = fs.readdirSync(fightDir).filter(f => f.endsWith('.png'));
+    eq(actualFeed.length, 61, 'assets/feed-3d PNG count');
+    eq(actualFight.length, 54, 'assets/fight-3d PNG count');
+
+    let totalBytes = 0;
+    function checkPng(dir, file) {
+      const full = path.join(dir, file);
+      ok(fs.existsSync(full), `missing 3D asset: ${full}`);
+      const buf = fs.readFileSync(full);
+      ok(buf.length >= 8 && buf.subarray(0, 8).equals(PNG_MAGIC), `invalid PNG magic bytes: ${file}`);
+      ok(buf.length < MAX_FILE_BYTES, `${file} exceeds 65 KB (${buf.length} bytes)`);
+      totalBytes += buf.length;
+    }
+
+    expectedFeed.forEach(f => checkPng(feedDir, f));
+    expectedFight.forEach(f => checkPng(fightDir, f));
+    ok(totalBytes < MAX_TOTAL_BYTES, `total 3D asset payload ${totalBytes} bytes exceeds 2 MB`);
+
+    // Verify M138FeedScenes.preloadUrlsForClip for all 76+ clips resolves to verified assets/feed-3d files
+    const referencedByClips = new Set();
+    eq(FeedClips.length, 76, 'expected 76 Feed clips');
+    FeedClips.forEach(clip => {
+      const urls = FeedScenes.preloadUrlsForClip(clip, true);
+      eq(urls.length, 8, `clip ${clip.id}: expected 8 preload URLs (1 world + 1 prop + 6 cast poses)`);
+      urls.forEach(u => {
+        ok(u.startsWith('assets/feed-3d/'), `unexpected preload URL prefix for ${clip.id}: ${u}`);
+        const base = path.basename(u);
+        ok(expectedFeed.has(base), `clip ${clip.id} references unlisted asset: ${u}`);
+        const full = path.join(ROOT_DIR, u);
+        ok(fs.existsSync(full), `clip ${clip.id} preload URL missing on disk: ${u}`);
+        referencedByClips.add(base);
+      });
+    });
+    eq(referencedByClips.size, 61, 'all 61 feed-3d assets referenced across the 76 clips');
   });
 
   return { name: 'feed-test', passed, failed, failures };

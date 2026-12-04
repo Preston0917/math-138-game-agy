@@ -203,9 +203,9 @@ async function run() {
 
   try {
     // -----------------------------------------------------------------------
-    // 1. Verify file:// load at 390x844
+    // 1. Verify file:// load at 390x844 (Fight Arena 3D/2D toggle + Feed 3D images & toggle)
     // -----------------------------------------------------------------------
-    await test('e2e(file://): boots cleanly with zero errors & zero overflow at 390x844', async () => {
+    await test('e2e(file://): boots cleanly, 3D Arena + 3D Feed images load, 3D->2D->3D toggles work at 390x844', async () => {
       await cdp.setViewport(390, 844, true);
       const fileUrl = 'file://' + path.join(ROOT, 'index.html');
       await cdp.navigate(fileUrl);
@@ -214,6 +214,7 @@ async function run() {
         hasFight: !!window.M138Fight,
         hasArena: !!window.M138Arena,
         hasFeed: !!window.M138Feed,
+        arenaMode: window.M138Arena && window.M138Arena.getRenderMode ? window.M138Arena.getRenderMode() : null,
         title: document.title,
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         hasHome: !!document.querySelector('[data-fight-opp]')
@@ -221,6 +222,48 @@ async function run() {
       ok(info.hasCore && info.hasFight && info.hasArena && info.hasFeed, 'all globals loaded on file://');
       ok(info.hasHome, 'home screen rendered on file://');
       ok(info.overflow <= 0, `file:// mobile overflow: ${info.overflow}px`);
+      eq(info.arenaMode, '3d', 'file:// Arena defaults to 3d render mode');
+
+      // Arena 3D -> 2D -> 3D UI toggle on file://
+      await cdp.evaluate(`document.querySelector('.mode-pill[data-rmode="2d"]').click()`);
+      await sleep(150);
+      eq(await cdp.evaluate('window.M138Arena.getRenderMode()'), '2d', 'file:// Arena toggled to 2d');
+      await cdp.evaluate(`document.querySelector('.mode-pill[data-rmode="3d"]').click()`);
+      await sleep(150);
+      eq(await cdp.evaluate('window.M138Arena.getRenderMode()'), '3d', 'file:// Arena toggled back to 3d');
+
+      // Feed 3D default + EVERY visible <img> loads on file:// + 3D -> 2D -> 3D toggle
+      await cdp.evaluate(`document.querySelector('[data-tab="feed"]').click()`);
+      await sleep(450);
+      const feedFileCheck = await cdp.evaluate(`(async () => {
+        const s3 = document.querySelector('#feed-panel .scene-3d');
+        if (!s3) return { has3D: false, imgs: [] };
+        const imgs = Array.from(s3.querySelectorAll('img'));
+        await Promise.all(imgs.map(img => img.complete ? Promise.resolve() : new Promise(r => {
+          img.addEventListener('load', r, { once: true });
+          img.addEventListener('error', r, { once: true });
+          setTimeout(r, 3000);
+        })));
+        return {
+          has3D: true,
+          imgs: imgs.map(i => ({ src: i.getAttribute('src'), complete: i.complete, w: i.naturalWidth, h: i.naturalHeight }))
+        };
+      })()`);
+      ok(feedFileCheck.has3D, 'file:// Feed renders .scene-3d by default');
+      ok(feedFileCheck.imgs.length >= 5, `file:// Feed .scene-3d expected >=5 imgs, got ${feedFileCheck.imgs.length}`);
+      feedFileCheck.imgs.forEach(im => {
+        ok(im.complete && im.w > 0, `file:// Feed 3D img failed to load: ${JSON.stringify(im)}`);
+      });
+
+      // Toggle Feed 3D -> 2D -> 3D on file://
+      await cdp.evaluate(`document.querySelector('#feed-panel .render-pill').click()`);
+      await sleep(200);
+      const feedFile2D = await cdp.evaluate(`({ has3D: !!document.querySelector('#feed-panel .scene-3d'), hasSVG: !!document.querySelector('#feed-panel .scene-svg') })`);
+      ok(!feedFile2D.has3D && feedFile2D.hasSVG, 'file:// Feed toggled 3D -> 2D (.scene-svg)');
+      await cdp.evaluate(`document.querySelector('#feed-panel .render-pill').click()`);
+      await sleep(250);
+      const feedFile3DBack = await cdp.evaluate(`({ has3D: !!document.querySelector('#feed-panel .scene-3d'), hasSVG: !!document.querySelector('#feed-panel .scene-svg') })`);
+      ok(feedFile3DBack.has3D && !feedFile3DBack.hasSVG, 'file:// Feed toggled 2D -> 3D (.scene-3d)');
     });
 
     // -----------------------------------------------------------------------
@@ -249,6 +292,15 @@ async function run() {
 
       const inFight = await cdp.evaluate('!!document.querySelector("#arena-mount canvas") && !!document.querySelector("#widget-mount")');
       ok(inFight, 'fight arena canvas and widget mounted');
+      eq(await cdp.evaluate('window.M138Arena.getRenderMode()'), '3d', 'http Fight Arena defaults to 3d');
+
+      // Verify live 3D -> 2D -> 3D UI toggle inside Fight Arena
+      await cdp.evaluate(`document.querySelector('.mode-pill[data-rmode="2d"]').click()`);
+      await sleep(150);
+      eq(await cdp.evaluate('window.M138Arena.getRenderMode()'), '2d', 'http Fight Arena toggled to 2d');
+      await cdp.evaluate(`document.querySelector('.mode-pill[data-rmode="3d"]').click()`);
+      await sleep(200);
+      eq(await cdp.evaluate('window.M138Arena.getRenderMode()'), '3d', 'http Fight Arena toggled back to 3d');
 
       // Check mathfmt fraction CSS stacks numerator over denominator (no "dydx" inline collapse)
       const fracCheck = await cdp.evaluate(`(() => {
@@ -575,17 +627,35 @@ async function run() {
       await cdp.evaluate(`document.querySelector('[data-tab="feed"]').click()`);
       await sleep(400);
 
-      const feedMounted = await cdp.evaluate(`(() => {
+      const feedMounted = await cdp.evaluate(`(async () => {
         const card = document.querySelector('#feed-panel .feed-card, #feed-panel [data-clip]');
+        const s3 = document.querySelector('#feed-panel .scene-3d');
         const rect = card ? card.getBoundingClientRect() : { width: 0, height: 0 };
+        let imgs = [];
+        if (s3) {
+          const nodes = Array.from(s3.querySelectorAll('img'));
+          await Promise.all(nodes.map(img => img.complete ? Promise.resolve() : new Promise(r => {
+            img.addEventListener('load', r, { once: true });
+            img.addEventListener('error', r, { once: true });
+            setTimeout(r, 3000);
+          })));
+          imgs = nodes.map(i => ({ src: i.getAttribute('src'), complete: i.complete, w: i.naturalWidth, h: i.naturalHeight }));
+        }
         return {
           visible: !document.getElementById('feed-panel').hidden,
           hasCard: !!card,
+          has3D: !!s3,
+          imgs,
           cardH: Math.round(rect.height),
           overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
         };
       })()`);
       ok(feedMounted.visible && feedMounted.hasCard, 'Feed tab mounted clip card');
+      ok(feedMounted.has3D, 'http Feed renders .scene-3d by default');
+      ok(feedMounted.imgs.length >= 5, `http Feed .scene-3d expected >=5 imgs, got ${feedMounted.imgs.length}`);
+      feedMounted.imgs.forEach(im => {
+        ok(im.complete && im.w > 0, `http Feed 3D img failed to load: ${JSON.stringify(im)}`);
+      });
       ok(feedMounted.cardH >= 300, `Feed card must have visible height >=300px (got ${feedMounted.cardH}px)`);
       ok(feedMounted.overflow <= 0, `Feed mobile overflow: ${feedMounted.overflow}px`);
 
@@ -593,7 +663,7 @@ async function run() {
       await cdp.screenshot(shot);
       shots.push(shot);
 
-      // Solve step 0 of current clip and verify shared m138game.v1 daily steps increment
+      // Solve step 0 of current clip and verify _react.png sprite swap + shared m138game.v1 daily steps increment
       const stepsBefore = await cdp.evaluate('window.M138Core.load().day.steps || 0');
       const solved = await cdp.evaluate(`(() => {
         const card = document.querySelector('#feed-panel [data-clip]');
@@ -621,10 +691,46 @@ async function run() {
         }
         return { ok: false, reason: 'controls not found' };
       })()`);
-      await sleep(300);
+      // Check immediately (within 100ms, before the 780ms build-beat settle timer) that a character swapped to _react.png!
+      await sleep(100);
+      const reactCheck = await cdp.evaluate(`(async () => {
+        const imgs = Array.from(document.querySelectorAll('#feed-panel .scene-3d .scene-3d-actor-img'));
+        const reacted = imgs.filter(i => /_react\.png$/.test(i.getAttribute('src') || ''));
+        await Promise.all(reacted.map(img => img.complete ? Promise.resolve() : new Promise(r => {
+          img.addEventListener('load', r, { once: true });
+          img.addEventListener('error', r, { once: true });
+          setTimeout(r, 2000);
+        })));
+        return reacted.map(i => ({ src: i.getAttribute('src'), complete: i.complete, w: i.naturalWidth }));
+      })()`);
+      await sleep(220);
       ok(solved.ok, 'solved Feed clip step: ' + JSON.stringify(solved));
+      ok(reactCheck.length >= 1, 'solving Feed step swapped character sprite to _react.png');
+      reactCheck.forEach(im => {
+        ok(im.complete && im.w > 0, `_react.png sprite failed to load: ${JSON.stringify(im)}`);
+      });
       const stepsAfter = await cdp.evaluate('window.M138Core.load().day.steps || 0');
       ok(stepsAfter > stepsBefore, `shared Daily Goal incremented (${stepsBefore} -> ${stepsAfter})`);
+
+      // Toggle Feed 3D -> 2D -> 3D on http://
+      await cdp.evaluate(`document.querySelector('#feed-panel .render-pill').click()`);
+      await sleep(200);
+      const feedHttp2D = await cdp.evaluate(`({ has3D: !!document.querySelector('#feed-panel .scene-3d'), hasSVG: !!document.querySelector('#feed-panel .scene-svg') })`);
+      ok(!feedHttp2D.has3D && feedHttp2D.hasSVG, 'http Feed toggled 3D -> 2D (.scene-svg)');
+      await cdp.evaluate(`document.querySelector('#feed-panel .render-pill').click()`);
+      await sleep(250);
+      const feedHttp3DBack = await cdp.evaluate(`(async () => {
+        const s3 = document.querySelector('#feed-panel .scene-3d');
+        if (!s3) return { has3D: false, allLoaded: false };
+        const imgs = Array.from(s3.querySelectorAll('img'));
+        await Promise.all(imgs.map(img => img.complete ? Promise.resolve() : new Promise(r => {
+          img.addEventListener('load', r, { once: true });
+          img.addEventListener('error', r, { once: true });
+          setTimeout(r, 3000);
+        })));
+        return { has3D: true, allLoaded: imgs.every(i => i.complete && i.naturalWidth > 0) };
+      })()`);
+      ok(feedHttp3DBack.has3D && feedHttp3DBack.allLoaded, 'http Feed toggled 2D -> 3D cleanly with all images loaded');
 
       // Test Skip, Back, Why, and Easy Mode controls in Feed (wait for card transition!)
       const firstId = await cdp.evaluate('(() => { const el = document.querySelector("#feed-panel [data-clip]"); return el && el.getAttribute("data-clip"); })()');
@@ -768,7 +874,78 @@ async function run() {
     });
 
     // -----------------------------------------------------------------------
-    // 10. Global zero console errors, zero page errors, zero external requests
+    // 10. Feed 3D Worlds Contact Sheet: 4 distinct 3D Feed Worlds rendered live via M138FeedScenes.scene3DHTML
+    // -----------------------------------------------------------------------
+    await test('visual(feed-3d-worlds): renders 4 distinct 3D Feed Worlds side-by-side to 08-feed-3d-worlds-sheet.png', async () => {
+      await cdp.setViewport(1040, 760, false);
+      await cdp.navigate(`${srv.baseUrl}/index.html`);
+      const sheetInfo = await cdp.evaluate(`(async () => {
+        const specs = [
+          { w: 'orbit', kind: 'ladder' },
+          { w: 'neon', kind: 'gears' },
+          { w: 'reef', kind: 'rects' },
+          { w: 'mesa', kind: 'climb' }
+        ];
+        const picks = specs.map(sp =>
+          window.M138FeedClips.find(c => c.world === sp.w && window.M138FeedScenes.metaKind(c) === sp.kind) ||
+          window.M138FeedClips.find(c => c.world === sp.w)
+        ).filter(Boolean);
+
+        document.body.innerHTML = '';
+        document.body.style.cssText = 'margin:0;padding:18px;background:#0b1120;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;';
+
+        const title = document.createElement('h2');
+        title.textContent = 'MATH 138 Scroll Learning Feed — 4 Live 3D Blender Worlds (scene3DHTML)';
+        title.style.cssText = 'margin:0 0 14px;font-size:18px;letter-spacing:.3px;';
+        document.body.appendChild(title);
+
+        const rootWrap = document.createElement('div');
+        rootWrap.className = 'feed-root mode-3d';
+        rootWrap.style.cssText = 'position:static;width:100%;max-width:none;height:auto;background:transparent;overflow:visible;';
+        const grid = document.createElement('div');
+        grid.style.cssText = 'display:grid;grid-template-columns:repeat(2,1fr);gap:14px;width:100%;';
+        rootWrap.appendChild(grid);
+        document.body.appendChild(rootWrap);
+
+        picks.forEach(clip => {
+          const card = document.createElement('div');
+          card.style.cssText = 'background:#111827;border:1px solid #1e293b;border-radius:14px;padding:10px;';
+          const stage = document.createElement('div');
+          stage.className = 'feed-scene';
+          stage.style.cssText = 'position:relative;width:100%;height:280px;overflow:hidden;border-radius:10px;';
+          stage.innerHTML = window.M138FeedScenes.scene3DHTML(clip);
+          const cap = document.createElement('div');
+          cap.textContent = (clip.worldName || clip.world) + '  ·  ' + clip.topic + '  (' + window.M138FeedScenes.metaKind(clip) + ')';
+          cap.style.cssText = 'margin-top:8px;font-size:13px;font-weight:600;color:#e2e8f0;text-align:center;';
+          card.appendChild(stage);
+          card.appendChild(cap);
+          grid.appendChild(card);
+        });
+
+        const imgs = Array.from(rootWrap.querySelectorAll('img'));
+        await Promise.all(imgs.map(img => img.complete ? Promise.resolve() : new Promise(r => {
+          img.addEventListener('load', r, { once: true });
+          img.addEventListener('error', r, { once: true });
+          setTimeout(r, 4000);
+        })));
+        return {
+          worldCount: picks.length,
+          imgCount: imgs.length,
+          failed: imgs.filter(i => !(i.complete && i.naturalWidth > 0)).map(i => i.getAttribute('src'))
+        };
+      })()`);
+      eq(sheetInfo.worldCount, 4, 'rendered 4 distinct 3D Feed Worlds');
+      ok(sheetInfo.imgCount >= 20, `expected >=20 imgs across 4 worlds, got ${sheetInfo.imgCount}`);
+      eq(sheetInfo.failed.length, 0, 'failed 3D world sheet images: ' + sheetInfo.failed.join(', '));
+      await sleep(160);
+      const shot = path.join(SHOTS_DIR, '08-feed-3d-worlds-sheet.png');
+      await cdp.screenshot(shot);
+      shots.push(shot);
+      ok(fs.existsSync(shot) && fs.statSync(shot).size > 10000, '08-feed-3d-worlds-sheet.png written');
+    });
+
+    // -----------------------------------------------------------------------
+    // 11. Global zero console errors, zero page errors, zero external requests
     // -----------------------------------------------------------------------
     await test('e2e(invariants): zero console errors, zero uncaught pageerrors, zero external requests', async () => {
       eq(consoleErrors.length, 0, 'console errors: ' + consoleErrors.join(' | '));
